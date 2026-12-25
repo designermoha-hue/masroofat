@@ -130,7 +130,7 @@ $('csv').onclick=()=>dl('\ufeff'+[['البيان','المبلغ','الدفع','�
 /* الشكل (لكل تليفون لوحده) */
 const THEMES={'كحلي':['#0b1220','#141f31','#1d2b40','#2b3b52','#f4f7fb','#a4b1c3'],'أسود':['#000000','#101010','#1c1c1c','#303030','#f5f5f5','#a0a0a0'],'بنفسجي':['#140b24','#221338','#321d50','#482c70','#f7f2ff','#bba9d6'],'وردي':['#fff0f4','#ffffff','#ffe3ea','#f3c2cf','#3a1420','#8a5c69'],'فاتح':['#f3f5f9','#ffffff','#e9eef6','#d5dde9','#14213d','#5b6880']};
 let look={};try{look=JSON.parse(localStorage.getItem('msr_look'))||{}}catch(e){}
-function applyLook(){const r=document.documentElement.style;(THEMES[look.theme]||THEMES['كحلي']).forEach((c,i)=>r.setProperty(['--bg','--p','--p2','--line','--t','--m'][i],c));r.setProperty('--g',look.accent||'#42d39a');document.body.style.backgroundImage=look.bg?`url(${look.bg})`:'';$('theme').value=look.theme||'كحلي';$('accent').value=look.accent||'#42d39a'}
+function applyLook(){const r=document.documentElement.style;(THEMES[look.theme]||THEMES['كحلي']).forEach((c,i)=>r.setProperty(['--bg','--p','--p2','--line','--t','--m'][i],c));r.setProperty('--g',look.accent||'#42d39a');const bg=look.bg||((look.theme||'كحلي')==='كحلي'?'bg.jpg':'');document.body.style.backgroundImage=bg?`url(${bg})`:'';$('theme').value=look.theme||'كحلي';$('accent').value=look.accent||'#42d39a'}
 function setLook(o){look={...look,...o};try{localStorage.setItem('msr_look',JSON.stringify(look))}catch(e){alert('الصورة كبيرة، جرّب غيرها')}applyLook()}
 $('theme').innerHTML=Object.keys(THEMES).map(k=>`<option>${k}</option>`).join('');
 $('theme').onchange=e=>setLook({theme:e.target.value});$('accent').oninput=e=>setLook({accent:e.target.value});
