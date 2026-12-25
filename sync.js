@@ -40,7 +40,7 @@ async function push(){
   }
   while(q.notes.length){
     const r=await fetch('https://ntfy.sh/',{method:'POST',body:JSON.stringify({topic:topic(),title:'مصروفات البيت',message:q.notes[0]})});
-    if(!r.ok)break;q.notes.shift();write(QUE,q);
+    if(!r.ok){$('syncTest').textContent='⚠️ الإشعار ما اتبعتش (كود '+r.status+')';break}q.notes.shift();write(QUE,q);
   }
 }
 const num=v=>Number(v)||0;
@@ -90,7 +90,7 @@ card.innerHTML=`<h2 class="title">🔄 المزامنة بين الموبايل�
 <div class="toolbar" style="margin-top:8px"><button class="ghost" id="syncGen">إنشاء كود جديد</button><button class="ghost" id="syncCopy">نسخ الكود</button></div>
 <div class="field"><label>اسمك (بيظهر في الإشعار)</label><input id="syncName" placeholder="مثال: ماما"></div>
 <div class="toolbar" style="margin-top:12px"><button id="syncOn">تشغيل المزامنة</button><button class="secondary" id="syncOff">إيقاف</button></div>
-<p class="hint" id="syncStatus">المزامنة متوقفة.</p><p class="hint" id="syncTopic"></p>`;
+<button class="ghost" id="syncPing" style="width:100%;margin-top:8px">🔔 تجربة الإشعار</button><p class="hint" id="syncTest"></p><p class="hint" id="syncStatus">المزامنة متوقفة.</p><p class="hint" id="syncTopic"></p>`;
 $('home').appendChild(card);
 function show(){
   $('syncDb').value=cfg?.db||'';$('syncCode').value=cfg?.code||'';$('syncName').value=cfg?.name||'';
@@ -107,6 +107,11 @@ $('syncOn').onclick=()=>{
   if(fresh){q={ops:{},notes:[]};shadow={budget:0,expenses:new Map(),places:new Map(),incomes:new Map()};collect(false)}
   show();status('جاري المزامنة...');listen();sync();
 };
+$('syncPing').onclick=async()=>{const out=t=>$('syncTest').textContent=t;
+  if(!cfg){out('شغّل المزامنة الأول.');return}out('جاري الإرسال...');
+  try{const r=await fetch('https://ntfy.sh/',{method:'POST',body:JSON.stringify({topic:topic(),title:'مصروفات البيت',message:'تجربة إشعار من '+cfg.name})});
+    out(r.ok?'✅ الإشعار خرج من التليفون. لو ما وصلش، راجع ntfy على التليفون المستقبل. القناة: '+topic():'⚠️ خدمة ntfy رفضت (كود '+r.status+')')}
+  catch(e){out('⚠️ التليفون مش قادر يوصل لـ ntfy.sh (الشبكة أو مانع إعلانات أو VPN).')}};
 $('syncOff').onclick=()=>{cfg=null;es?.close();localStorage.removeItem(CFG);localStorage.removeItem(QUE);q={ops:{},notes:[]};show();status('المزامنة متوقفة.')};
 addEventListener('online',()=>{listen();sync()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
