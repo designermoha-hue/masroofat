@@ -5,7 +5,7 @@ const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){re
 const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 let cfg=read(CFG,null),q=read(QUE,{ops:{},notes:[]}),es=null,chain=Promise.resolve();
 q.notes=q.notes.filter(n=>n.id); /* رسائل النسخة القديمة */
-const record=x=>{const{receipt,...o}=x;if(receipt!==undefined)o.hasReceipt=!!receipt;return o};
+const record=x=>{const{receipt,...o}=x;if(receipt!==undefined)o.hasReceipt=!!receipt||!!x.hasReceipt;return o};
 const sig=x=>JSON.stringify(record(x));
 const snap=()=>({budget:S.budget,...Object.fromEntries(LISTS.map(l=>[l,new Map(S[l].map(x=>[x.id,sig(x)]))]))});
 let shadow=snap();
@@ -30,7 +30,7 @@ function collect(notify){
   if(now.budget!==shadow.budget){q.ops.budget=S.budget;note('عدّل رصيد البيت إلى '+money(S.budget))}
   for(const l of LISTS){
     for(const x of S[l]){const old=shadow[l].get(x.id);if(old===now[l].get(x.id))continue;
-      q.ops[l+'/'+x.id]=record(x);if(x.receipt)q.ops['receipts/'+x.id]=x.receipt;
+      q.ops[l+'/'+x.id]=record(x);if(x.receipt)q.ops['receipts/'+x.id]=x.receipt;else if(l==='expenses'&&old&&!x.hasReceipt&&JSON.parse(old).hasReceipt)q.ops['receipts/'+x.id]=null;
       if(x.audio&&!old)q.ops['audio/'+x.id]='local';
       if(NOTE[l])note(NOTE[l](old?'عدّل':'أضاف',x))}
     for(const[id,j]of shadow[l])if(!now[l].has(id)){q.ops[l+'/'+id]=null;if(l==='expenses')q.ops['receipts/'+id]=null;if(l==='chat')q.ops['audio/'+id]=null;if(NOTE[l])note(NOTE[l]('حذف',JSON.parse(j)))}
@@ -59,15 +59,16 @@ const ntfy=msg=>fetch('https://ntfy.sh/',{method:'POST',body:JSON.stringify({top
 async function pull(){
   const[b,...data]=await Promise.all([api('/budget'),...LISTS.map(l=>api('/'+l))]);
   const remote={};LISTS.forEach((l,i)=>remote[l]=new Map(Object.values(data[i]||{}).filter(Boolean).map(o=>[+o.id,o])));
-  const have=new Map(S.expenses.map(x=>[x.id,x.receipt])),img=new Map();
-  for(const[id,o]of remote.expenses)if(o.hasReceipt&&!have.get(id)){const v=await api('/receipts/'+id);if(okImg(v))img.set(id,v)}
+  const have=new Map(S.expenses.map(x=>[x.id,x])),img=new Map();
+  for(const[id,o]of remote.expenses)if(o.hasReceipt&&!(have.get(id)?.receipt&&have.get(id).receiptV===o.receiptV)){const v=await api('/receipts/'+id);if(okImg(v))img.set(id,v)}
   collect(true); /* أي تغيير حصل أثناء التحميل */
   let budget=b===null?S.budget:+b||0;
   for(const[k,v]of Object.entries(q.ops)){const[t,id]=k.split('/');
     if(t==='budget')budget=+v||0;else if(remote[t])v?remote[t].set(+id,v):remote[t].delete(+id)}
   const local=new Map(S.expenses.map(x=>[x.id,x])),next={budget};
+  const pic=o=>{const l=local.get(+o.id);return img.get(+o.id)||(l&&l.receiptV===o.receiptV?l.receipt:null)};
   for(const l of LISTS)next[l]=[...remote[l].values()].sort((a,b)=>a.id-b.id);
-  next.expenses=next.expenses.map(({hasReceipt,...o})=>({...o,receipt:hasReceipt?(local.get(+o.id)?.receipt||img.get(+o.id)||null):null})).reverse();
+  next.expenses=next.expenses.map(({hasReceipt,...o})=>{const receipt=hasReceipt?pic(o):null;return{...o,receipt,...(hasReceipt&&!receipt?{hasReceipt:true}:{})}}).reverse();
   S=normalize(next);shadow=snap();persist();render();
 }
 function toast(t){const el=$('toast');el.textContent=t;el.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>el.style.display='none',6000)}
@@ -123,5 +124,6 @@ $('syncPing').onclick=async()=>{if(!cfg)return alert('شغّل المزامنة 
 addEventListener('online',()=>{listen();sync()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){listen();sync()}});
 setInterval(sync,30000);
+chain=ready.then(()=>{shadow=snap()});
 show();if(cfg){listen();sync()}
 })();

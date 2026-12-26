@@ -22,7 +22,13 @@ function undo(){const step=undos.pop();if(!step)return;
   for(const c of step){if(!c.l){S.budget=c.budget;continue}const i=S[c.l].findIndex(x=>x.id===c.id);
     if(!c.was){if(i>=0)S[c.l].splice(i,1)}else if(i>=0)S[c.l][i]=c.was;else S[c.l].push(c.was)}
   $('budget').blur();persist();onSave();render();undoState()}
-function persist(){base=JSON.stringify(S);try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){alert('التخزين ممتلئ. صدّر نسخة وقلل صور الإيصالات.')}}
+const stored=new Map(); /* الصور اللي اتأكد إنها اتحفظت في IndexedDB */
+function writeLocal(){const light={...S,expenses:S.expenses.map(x=>x.receipt&&stored.get(x.id)===x.receipt?{...x,receipt:null,hasReceipt:true}:x)};
+  try{localStorage.setItem(KEY,JSON.stringify(light));return true}catch(e){return false}}
+function keepReceipts(){const todo=S.expenses.filter(x=>x.receipt&&stored.get(x.id)!==x.receipt);
+  return Promise.all(todo.map(x=>{const img=x.receipt;return putAudio('r'+x.id,img).then(()=>stored.set(x.id,img))})).then(()=>todo.length)}
+function persist(){base=JSON.stringify(S);const ok=writeLocal();
+  keepReceipts().then(n=>{if(n)writeLocal()},()=>{if(!ok)alert('التخزين ممتلئ. صدّر نسخة احتياطية.')})}
 let onSave=()=>{};function save(){const c=changes();if(c.length){undos.push(c);if(undos.length>20)undos.shift();undoState()}persist();onSave();render()}
 
 /* تصنيفات: الأساسية + تعديلاتك */
@@ -33,15 +39,16 @@ const pname=id=>find('places',id)?.name||'';
 
 /* نافذة تعديل عامة */
 function form(title,fields,done){const d=$('dlg');
-  d.innerHTML=`<form method="dialog"><h2>${esc(title)}</h2>${fields.map(f=>`<label>${f.label}</label>`+(f.type==='select'?`<select name="${f.k}">${f.options.map(([v,t])=>`<option value="${esc(v)}" ${String(v)===String(f.v??'')?'selected':''}>${esc(t)}</option>`).join('')}</select>`:f.type==='textarea'?`<textarea name="${f.k}" rows="4">${esc(f.v)}</textarea>`:`<input name="${f.k}" type="${f.type||'text'}" step="any" value="${esc(f.v)}">`)).join('')}<div class="row" style="margin-top:14px"><button value="ok">حفظ</button><button value="no" class="s" formnovalidate>إلغاء</button></div></form>`;
-  d.returnValue='';d.onclose=()=>{if(d.returnValue==='ok'){const v=Object.fromEntries(new FormData(d.querySelector('form')));if(done(v)!==false)save()}};d.showModal()}
+  d.innerHTML=`<form method="dialog"><h2>${esc(title)}</h2>${fields.map(f=>`<label>${f.label}</label>`+(f.type==='image'?`<div data-img-field="${f.k}"></div>`:f.type==='select'?`<select name="${f.k}">${f.options.map(([v,t])=>`<option value="${esc(v)}" ${String(v)===String(f.v??'')?'selected':''}>${esc(t)}</option>`).join('')}</select>`:f.type==='textarea'?`<textarea name="${f.k}" rows="4">${esc(f.v)}</textarea>`:`<input name="${f.k}" type="${f.type||'text'}" step="any" value="${esc(f.v)}">`)).join('')}<div class="row" style="margin-top:14px"><button value="ok">حفظ</button><button value="no" class="s" formnovalidate>إلغاء</button></div></form>`;
+  const pics=fields.filter(f=>f.type==='image').map(f=>[f.k,picker(d.querySelector(`[data-img-field="${f.k}"]`),f.v)]);
+  d.returnValue='';d.onclose=()=>{if(d.returnValue==='ok'){const v=Object.fromEntries(new FormData(d.querySelector('form')));for(const[k,get]of pics)v[k]=get();if(done(v)!==false)save()}};d.showModal()}
 const catOpts=cur=>{const l=cats().map(([,n])=>[n,n]);if(cur&&!l.some(x=>x[0]===cur))l.push([cur,cur]);return l};
 const placeOpts=()=>[['','بدون مكان'],...S.places.map(p=>[p.id,p.name])];
 const payOpts=[['cash','💵 كاش'],['visa','💳 فيزا']];
 const bad=()=>{alert('اكتب البيانات صح');return false};
 
 const EDIT={
- expenses:x=>form('تعديل مصروف',[{k:'desc',label:'البيان',v:x.desc},{k:'amount',label:'المبلغ',type:'number',v:x.amount},{k:'pay',label:'الدفع',type:'select',options:payOpts,v:x.pay||'cash'},{k:'category',label:'التصنيف',type:'select',options:catOpts(x.category),v:x.category},{k:'placeId',label:'المكان',type:'select',options:placeOpts(),v:x.placeId||''},{k:'date',label:'التاريخ',type:'date',v:x.date},{k:'notes',label:'ملاحظات',type:'textarea',v:x.notes}],v=>{if(!v.desc.trim()||!(+v.amount>0))return bad();Object.assign(find('expenses',x.id),v,{amount:+v.amount,placeId:v.placeId?+v.placeId:null})}),
+ expenses:x=>form('تعديل مصروف',[{k:'desc',label:'البيان',v:x.desc},{k:'amount',label:'المبلغ',type:'number',v:x.amount},{k:'pay',label:'الدفع',type:'select',options:payOpts,v:x.pay||'cash'},{k:'category',label:'التصنيف',type:'select',options:catOpts(x.category),v:x.category},{k:'placeId',label:'المكان',type:'select',options:placeOpts(),v:x.placeId||''},{k:'date',label:'التاريخ',type:'date',v:x.date},{k:'notes',label:'ملاحظات',type:'textarea',v:x.notes},{k:'receipt',label:'صورة الإيصال',type:'image',v:x.receipt}],v=>{if(!v.desc.trim()||!(+v.amount>0))return bad();const e=find('expenses',x.id),img=v.receipt;delete v.receipt;Object.assign(e,v,{amount:+v.amount,placeId:v.placeId?+v.placeId:null});if(img!==x.receipt){e.receipt=img;e.receiptV=uid();delete e.hasReceipt}}),
  incomes:x=>form('تعديل مبلغ مضاف',[{k:'source',label:'النوع',v:x.source},{k:'amount',label:'المبلغ',type:'number',v:x.amount},{k:'date',label:'التاريخ',type:'date',v:x.date},{k:'notes',label:'تفاصيل',v:x.notes}],v=>{if(!(+v.amount>0))return bad();Object.assign(find('incomes',x.id),v,{amount:+v.amount})}),
  visapays:x=>form('تعديل سداد',[{k:'amount',label:'المبلغ',type:'number',v:x.amount},{k:'date',label:'التاريخ',type:'date',v:x.date}],v=>{if(!(+v.amount>0))return bad();Object.assign(find('visapays',x.id),v,{amount:+v.amount})}),
  places:x=>form('تعديل مكان',[{k:'name',label:'الاسم',v:x.name},{k:'emoji',label:'الرمز (أي إيموجي)',v:x.emoji}],v=>{if(!v.name.trim())return bad();Object.assign(find('places',x.id),v)}),
@@ -105,6 +112,16 @@ function extras(){
   $('shopDone').innerHTML=grouped(true)||empty('فاضي');
   goals()}
 document.addEventListener('change',e=>{const id=e.target.dataset?.shop;if(id){find('shop',id).done=e.target.checked;save()}});
+
+/* اختيار صورة الإيصال: من الهاتف أو الكاميرا */
+function picker(box,initial){let img=initial||null;
+  box.innerHTML=`<div data-prev></div><div class="row"><button type="button" class="s" data-from="0">🖼️ من الصور</button><button type="button" class="s" data-from="1">📷 تصوير</button></div><input type="file" accept="image/*" hidden><input type="file" accept="image/*" capture="environment" hidden>`;
+  const inputs=box.querySelectorAll('input'),show=()=>{const p=box.querySelector('[data-prev]');p.innerHTML=img?`<img src="${img}" style="width:100%;max-height:180px;object-fit:contain"><button type="button" class="d mini" style="margin-bottom:8px">إزالة الصورة</button>`:'';if(img)p.querySelector('button').onclick=()=>{if(confirm('تشيل صورة الإيصال من المصروف؟')){img=null;show()}}};
+  box.querySelectorAll('[data-from]').forEach(b=>b.onclick=()=>inputs[+b.dataset.from].click());
+  inputs.forEach(i=>i.onchange=async()=>{const f=i.files[0];if(!f)return;const ok=box.closest('form')?.querySelector('[value=ok]')||$('addExpense');ok.disabled=true;
+    try{img=await shrink(await readFile(f),1300,.45,'grayscale(1) contrast(1.2)');show()}catch(e){alert('الصورة مش مدعومة')}ok.disabled=false;i.value=''});
+  show();return()=>img}
+let addPic;const resetAddPic=()=>addPic=picker($('receiptPick'));
 
 /* الأقساط */
 const instPaid=i=>(+i.down||0)+sum(S.expenses.filter(e=>+e.instId===i.id));
@@ -185,12 +202,11 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-go],[data-
 $('saveBudget').onclick=()=>{S.budget=Math.max(0,+$('budget').value||0);$('budget').blur();save()};
 $('addIncome').onclick=()=>{const a=+$('inAmount').value;if(!(a>0))return bad();S.incomes.push({id:uid(),amount:a,source:$('inSource').value,notes:$('inNotes').value.trim(),date:ymd()});$('inAmount').value=$('inNotes').value='';save()};
 $('visaPay').onclick=()=>{const due=sum(S.expenses.filter(x=>x.pay==='visa'))-sum(S.visapays);if(!(due>0))return alert('مفيش مبلغ مستحق');form('سداد الفيزا',[{k:'amount',label:'المبلغ اللي سددته',type:'number',v:Math.round(due*100)/100}],v=>{if(!(+v.amount>0))return bad();S.visapays.push({id:uid(),amount:+v.amount,date:ymd()})})};
-function shrink(src,max,q=.7){return new Promise((res,rej)=>{const i=new Image();i.onload=()=>{const k=Math.min(1,max/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',q))};i.onerror=rej;i.src=src})}
+function shrink(src,max,q=.7,filter){return new Promise((res,rej)=>{const i=new Image();i.onload=()=>{const k=Math.min(1,max/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);if(filter)g.filter=filter;g.drawImage(i,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',q))};i.onerror=rej;i.src=src})}
 const readFile=f=>new Promise(res=>{const r=new FileReader();r.onload=()=>res(r.result);r.readAsDataURL(f)});
-$('addExpense').onclick=async()=>{const desc=$('desc').value.trim(),a=+$('amount').value;if(!desc||!(a>0))return bad();const f=$('receipt').files[0];let img=null;
-  if(f)try{img=await shrink(await readFile(f),1100)}catch(e){return alert('الصورة مش مدعومة')}
+$('addExpense').onclick=async()=>{const desc=$('desc').value.trim(),a=+$('amount').value;if(!desc||!(a>0))return bad();const img=addPic();
   S.expenses.unshift({id:uid(),desc,amount:a,pay:$('pay').value,category:$('category').value,placeId:+$('placeSelect').value||null,date:$('date').value||ymd(),notes:$('enotes').value.trim(),receipt:img});
-  ['desc','amount','enotes','receipt'].forEach(k=>$(k).value='');$('pay').value='cash';$('date').value=ymd();go('home');save()};
+  ['desc','amount','enotes'].forEach(k=>$(k).value='');resetAddPic();$('pay').value='cash';$('date').value=ymd();go('home');save()};
 function addNamed(input,list){const n=$(input).value.trim();if(!n)return;if(!S[list].some(x=>x.name===n))S[list].push({id:uid(),name:n});if(input!=='desc')$(input).value='';save()}
 $('savePreset').onclick=()=>addNamed('desc','presets');$('addPreset').onclick=()=>addNamed('presetName','presets');
 $('addCat').onclick=()=>{const n=$('catName').value.trim();if(!n||cats().some(c=>c[1]===n))return;setCat(uid(),{name:n});$('catName').value='';save()};
@@ -239,6 +255,10 @@ $('rec').onclick=async()=>{if(rec){rec.stop();return}
 $('dictate').onclick=()=>{const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R)return alert('المتصفح مش بيدعم الإملاء');const s=new R();s.lang='ar-EG';$('dictate').textContent='👂';
   s.onresult=e=>{$('chatText').value=($('chatText').value+' '+e.results[0][0].transcript).trim()};s.onerror=()=>alert('ما قدرتش أسمع، جرّب تاني');s.onend=()=>$('dictate').textContent='🗣️';s.start()};
 
-$('date').value=ymd();applyLook();render();
+const ready=(async()=>{
+  await Promise.all(S.expenses.filter(x=>x.hasReceipt&&!x.receipt).map(async x=>{try{const v=await tx('readonly',s=>s.get('r'+x.id));if(okImg(v)){x.receipt=v;delete x.hasReceipt;stored.set(x.id,v)}}catch(e){}}));
+  base=JSON.stringify(S);try{if(await keepReceipts())writeLocal()}catch(e){}render()})();
+navigator.storage?.persist?.();
+resetAddPic();$('date').value=ymd();applyLook();render();
 const start=new URLSearchParams(location.search).get('go');if(start==='add'||start==='chat')go(start);
 if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
