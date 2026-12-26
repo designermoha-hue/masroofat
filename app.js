@@ -134,13 +134,38 @@ function extras(){
   goals()}
 document.addEventListener('change',e=>{const id=e.target.dataset?.shop;if(id){find('shop',id).done=e.target.checked;save()}});
 
+/* قص صورة الإيصال: اسحب الأركان أو حرك الإطار. بترجع null لو ألغيت */
+function cropImage(src){return new Promise(done=>{
+  const d=document.createElement('dialog'),h='position:absolute;width:34px;height:34px;border-radius:50%;background:#42d39a;border:3px solid #fff;';
+  d.style.padding='18px';
+  d.innerHTML=`<b>✂️ ظبط الإطار على الإيصال</b><div style="text-align:center;margin:14px 0"><div data-stage dir="ltr" style="position:relative;display:inline-block;touch-action:none;user-select:none"><img src="${src}" draggable="false" style="display:block;max-width:100%;max-height:58vh"><div style="position:absolute;inset:0;overflow:hidden"><div data-shade style="position:absolute;box-shadow:0 0 0 2000px #000a"></div></div><div data-box style="position:absolute;border:2px solid #42d39a;cursor:move">${[['left','top'],['right','top'],['left','bottom'],['right','bottom']].map(([x,y])=>`<i data-h="${x} ${y}" style="${h}${x}:-17px;${y}:-17px"></i>`).join('')}</div></div></div><div class="row"><button type="button" data-ok>قص</button><button type="button" class="s" data-full>الصورة كاملة</button><button type="button" class="s" data-no>إلغاء</button></div>`;
+  document.body.appendChild(d);
+  const stage=d.querySelector('[data-stage]'),img=stage.querySelector('img'),box=d.querySelector('[data-box]'),shade=d.querySelector('[data-shade]');
+  const r={left:.08,top:.08,right:.92,bottom:.92};let drag=null;
+  const paint=()=>{for(const e of[box,shade])Object.assign(e.style,{left:r.left*100+'%',top:r.top*100+'%',width:(r.right-r.left)*100+'%',height:(r.bottom-r.top)*100+'%'})};
+  const at=e=>{const b=img.getBoundingClientRect();return[(e.clientX-b.left)/b.width,(e.clientY-b.top)/b.height]};
+  const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+  stage.onpointerdown=e=>{const handle=e.target.dataset.h;if(!handle&&e.target!==box)return;e.preventDefault();stage.setPointerCapture(e.pointerId);drag={h:handle?.split(' '),p:at(e),r:{...r}}};
+  stage.onpointermove=e=>{if(!drag)return;const[x,y]=at(e),dx=x-drag.p[0],dy=y-drag.p[1],o=drag.r;
+    if(drag.h){const[sx,sy]=drag.h;r[sx]=sx==='left'?clamp(o.left+dx,0,r.right-.1):clamp(o.right+dx,r.left+.1,1);r[sy]=sy==='top'?clamp(o.top+dy,0,r.bottom-.1):clamp(o.bottom+dy,r.top+.1,1)}
+    else{const mx=clamp(dx,-o.left,1-o.right),my=clamp(dy,-o.top,1-o.bottom);Object.assign(r,{left:o.left+mx,right:o.right+mx,top:o.top+my,bottom:o.bottom+my})}
+    paint()};
+  stage.onpointerup=stage.onpointercancel=()=>drag=null;
+  const end=v=>{d.close();d.remove();done(v)};
+  d.querySelector('[data-ok]').onclick=()=>{const w=img.naturalWidth,ht=img.naturalHeight,c=document.createElement('canvas');c.width=Math.round((r.right-r.left)*w);c.height=Math.round((r.bottom-r.top)*ht);
+    c.getContext('2d').drawImage(img,r.left*w,r.top*ht,c.width,c.height,0,0,c.width,c.height);end(c.toDataURL('image/jpeg',.92))};
+  d.querySelector('[data-full]').onclick=()=>end(src);
+  d.querySelector('[data-no]').onclick=()=>end(null);
+  d.oncancel=e=>{e.preventDefault();end(null)};
+  paint();d.showModal()})}
+
 /* اختيار صورة الإيصال: من الهاتف أو الكاميرا */
 function picker(box,initial){let img=initial||null;
   box.innerHTML=`<div data-prev></div><div class="row"><button type="button" class="s" data-from="0">🖼️ من الصور</button><button type="button" class="s" data-from="1">📷 تصوير</button></div><input type="file" accept="image/*" hidden><input type="file" accept="image/*" capture="environment" hidden>`;
   const inputs=box.querySelectorAll('input'),show=()=>{const p=box.querySelector('[data-prev]');p.innerHTML=img?`<img src="${img}" style="width:100%;max-height:180px;object-fit:contain"><button type="button" class="d mini" style="margin-bottom:8px">إزالة الصورة</button>`:'';if(img)p.querySelector('button').onclick=()=>{if(confirm('تشيل صورة الإيصال من المصروف؟')){img=null;show()}}};
   box.querySelectorAll('[data-from]').forEach(b=>b.onclick=()=>inputs[+b.dataset.from].click());
   inputs.forEach(i=>i.onchange=async()=>{const f=i.files[0];if(!f)return;const ok=box.closest('form')?.querySelector('[value=ok]')||$('addExpense');ok.disabled=true;
-    try{img=await shrink(await readFile(f),1300,.45,'grayscale(1) contrast(1.2)');show()}catch(e){alert('الصورة مش مدعومة')}ok.disabled=false;i.value=''});
+    try{const cut=await cropImage(await shrink(await readFile(f),2600,.92));if(cut){img=await shrink(cut,1300,.45,'grayscale(1) contrast(1.2)');show()}}catch(e){alert('الصورة مش مدعومة')}ok.disabled=false;i.value=''});
   show();return()=>img}
 let addPic;const resetAddPic=()=>addPic=picker($('receiptPick'));
 
