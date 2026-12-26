@@ -36,19 +36,20 @@
  "id": "./",
  "shortcuts": [
   {
-   "name": "تسجيل مصروف",
-   "url": "./?go=add",
+   "name": "تسجيل صوتي",
+   "short_name": "تسجيل",
+   "url": "./?go=rec",
    "icons": [
     {
-     "src": "icon-192.png",
+     "src": "icon-mic.png",
      "sizes": "192x192",
      "type": "image/png"
     }
    ]
   },
   {
-   "name": "رسالة صوتية",
-   "url": "./?go=chat",
+   "name": "تسجيل مصروف",
+   "url": "./?go=add",
    "icons": [
     {
      "src": "icon-192.png",

@@ -422,4 +422,5 @@ placeSearch($('shopPlace'));placeSearch($('placeSelect'));
 resetAddPic();$('date').value=ymd();applyLook();render();markRange();
 ready.then(()=>setTimeout(remindNotify,4000));
 const start=new URLSearchParams(location.search).get('go');if(start==='add'||start==='chat')go(start);
+if(start==='rec'){go('chat');$('rec').click()} /* اختصار المايك: يبدأ التسجيل على طول */
 if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
