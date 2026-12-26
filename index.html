@@ -23,6 +23,7 @@ dialog{background:var(--p);color:var(--t);border:1px solid var(--line);border-ra
 <main class="wrap">
 <section id="home" class="page active">
  <div class="row" style="margin-bottom:12px"><button data-go="add">➕ مصروف جديد</button><button class="s" data-go="recur">⭐ المتكررة</button><button class="s" data-go="chat">🎤 صوتي</button></div>
+ <div class="card"><input id="quick" type="search" autocomplete="off" placeholder="🔍 دور على مصروف: الاسم أو المكان أو التصنيف"><div id="quickList"></div></div>
  <div class="card"><h2>رصيد البيت</h2><small>الرصيد المتبقي</small><div id="remaining" class="big"></div><div class="grid" id="stats"></div>
   <label>المبلغ الأساسي اللي معاك</label><div class="row"><input id="budget" type="number" min="0"><button id="saveBudget" style="flex:0 0 auto">حفظ</button></div></div>
  <div class="card"><h2>💳 فيزا المشتريات</h2><small>عليك للفيزا (اتخصم من الرصيد وقت الشراء)</small><div id="visaDue" class="big"></div><button id="visaPay" class="wide">سددت الفيزا (تصفير العداد)</button><div id="visaList"></div></div>

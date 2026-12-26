@@ -67,6 +67,22 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-gadd],[dat
   else if(confirm('حذف هدف «'+d.gdel+'» وكل المبالغ المسجلة فيه؟')){S.goals=S.goals.filter(g=>g.name!==d.gdel);S.savings=S.savings.filter(x=>x.name!==d.gdel);save()}});
 function toggleStar(id){const x=find('expenses',id),f=favOf(x);if(f)S.favs=S.favs.filter(y=>y.desc!==x.desc);else S.favs.push({id:uid(),desc:x.desc,amount:x.amount,category:x.category,placeId:x.placeId||null,pay:x.pay||'cash'});save()}
 function useFav(id){const f=find('favs',id);form('سجّل '+f.desc,[{k:'amount',label:'المبلغ',type:'number',v:f.amount},{k:'pay',label:'الدفع',type:'select',options:payOpts,v:f.pay},{k:'date',label:'التاريخ',type:'date',v:ymd()}],v=>{if(!(+v.amount>0))return bad();S.expenses.unshift({id:uid(),desc:f.desc,amount:+v.amount,pay:v.pay,category:f.category,placeId:f.placeId,date:v.date||ymd(),notes:'',receipt:null})})}
+/* البحث السريع: المتكررة أولاً وبعدها أي مصروف اتسجل قبل كده */
+const plain=s=>String(s??'').toLowerCase().replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c));
+function choices(){const seen=new Set(),out=[];
+  for(const[list,star]of[[S.favs,'★ '],[S.recur.map(r=>({...r,desc:r.name})),'📅 '],[[...S.expenses].sort((a,b)=>b.id-a.id),'']])for(const x of list){
+    const key=plain(x.desc)+'|'+(x.placeId||'');if(!seen.has(key)){seen.add(key);out.push({...x,star})}}
+  return out}
+let found=[];
+function quickSearch(){const words=plain($('quick').value).split(/\s+/).filter(Boolean);
+  found=words.length?choices().filter(x=>{const h=plain([x.desc,pname(x.placeId),x.category,x.notes].join(' '));return words.every(w=>h.includes(w))}).slice(0,8):[];
+  $('quickList').innerHTML=found.map((x,i)=>`<div class="item" data-pick="${i}" style="cursor:pointer"><div class="main">${x.star}<b>${esc(x.desc)}</b><small>${esc(x.category)}${x.placeId?' · '+esc(pname(x.placeId)):''}</small></div><b>${money(x.amount)}</b></div>`).join('')||(words.length?'<div class="empty">مفيش نتيجة</div><button class="s wide" data-pick="new">➕ سجّله كمصروف جديد</button>':'')}
+function pick(i){if(i==='new'){const t=$('quick').value.trim();clearQuick();go('add');$('desc').value=t;return}
+  const x=found[+i];if(!x)return;form('تسجيل مصروف',[{k:'desc',label:'اسم المصروف',v:x.desc},{k:'amount',label:'السعر',type:'number',v:x.amount},{k:'date',label:'التاريخ',type:'date',v:ymd()},{k:'pay',label:'الدفع',type:'select',options:payOpts,v:x.pay||'cash'},{k:'placeId',label:'المكان',type:'select',options:placeOpts(),v:x.placeId||''},{k:'category',label:'التصنيف',type:'select',options:catOpts(x.category),v:x.category}],v=>{if(!v.desc.trim()||!(+v.amount>0))return bad();S.expenses.unshift({id:uid(),desc:v.desc.trim(),amount:+v.amount,pay:v.pay,category:v.category,placeId:+v.placeId||null,date:v.date||ymd(),notes:'',receipt:null});clearQuick()})}
+function clearQuick(){$('quick').value='';quickSearch()}
+$('quick').addEventListener('input',quickSearch);
+document.addEventListener('click',e=>{const t=e.target.closest('[data-pick]');if(t)pick(t.dataset.pick)});
+
 function extras(){
   $('favList').innerHTML=S.favs.map(f=>item(`<b>${esc(f.desc)}</b><small>${money(f.amount)} · ${esc(f.category)}${f.placeId?' · '+esc(pname(f.placeId)):''}</small>`,'','favs',f.id,`<button data-fav="${f.id}">➕</button>`)).join('')||empty('لسه مفيش');
   $('recurList').innerHTML=S.recur.slice().sort((a,b)=>a.day-b.day).map(r=>{const p=paidThisMonth(r),late=!p&&new Date().getDate()>r.day;return`<div class="card">${item(`<b>${esc(r.name)}</b><small>${money(r.amount)} · يوم ${+r.day} · ${esc(r.category)}</small><small>${p?'✅ اتدفع الشهر ده ('+p.date+')':late?'⚠️ متأخر':'⏳ لسه'}</small>`,'','recur',r.id)}${p?'':`<button class="wide" data-payrec="${r.id}">اتدفع</button>`}</div>`}).join('')||empty('ضيف الإيجار والنت والكهربا وغيرهم');
