@@ -18,6 +18,7 @@ const NOTE={
  visapays:(a,x)=>`${a} سداد فيزا ${money(x.amount)}`,
  insts:(a,x)=>`${a} قسط «${x.name}»`,
  recur:(a,x)=>`${a} مصروف شهري «${x.name}»`,
+ goals:(a,x)=>`${a} هدف تحويش «${x.name}»`,
  shop:(a,x)=>`${a} في المشتريات «${x.name}»`,
  savings:(a,x)=>`${a} تحويش «${x.name}» ${money(x.amount)}`,
  notes:(a,x)=>`${a} ملاحظة «${x.title}»`,

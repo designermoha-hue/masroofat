@@ -1,5 +1,5 @@
 const $=id=>document.getElementById(id),KEY='masroofat_house_web_v1';
-const LISTS=['expenses','places','incomes','cats','presets','notes','insts','visapays','chat','recur','shop','savings'];
+const LISTS=['expenses','places','incomes','cats','presets','notes','insts','visapays','chat','recur','shop','savings','goals'];
 let S={budget:0};for(const k of LISTS)S[k]=[];
 const money=n=>Number(n||0).toLocaleString('ar-EG',{maximumFractionDigits:2})+' ج.م';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -49,7 +49,21 @@ function payRecur(id){const r=find('recur',id);form('دفع '+r.name,[{k:'amount
 /* المشتريات */
 function buyShop(id){const i=find('shop',id);form('سجّل '+i.name+' كمصروف',[{k:'amount',label:'المبلغ',type:'number'},{k:'pay',label:'الدفع',type:'select',options:payOpts,v:'cash'},{k:'category',label:'التصنيف',type:'select',options:catOpts(),v:'سوبر ماركت'},{k:'placeId',label:'المكان',type:'select',options:placeOpts(),v:i.placeId||''}],v=>{if(!(+v.amount>0))return bad();S.expenses.unshift({id:uid(),desc:i.name,amount:+v.amount,pay:v.pay,category:v.category,placeId:+v.placeId||null,date:ymd(),notes:'',receipt:null});S.shop=S.shop.filter(x=>x.id!==i.id)})}
 /* التحويش */
-function saveForm(x){form(x?'تعديل تحويش':'حوشت مبلغ',[{k:'amount',label:'المبلغ (لو سحبت اكتبه بالسالب)',type:'number',v:x?.amount},{k:'name',label:'لإيه؟',v:x?.name},{k:'date',label:'التاريخ',type:'date',v:x?.date||ymd()},{k:'cut',label:'يتخصم من رصيد البيت؟',type:'select',options:[[0,'لأ'],[1,'أيوه']],v:+x?.cut||0}],v=>{if(!+v.amount||!v.name.trim())return bad();const o={amount:+v.amount,name:v.name.trim(),date:v.date||ymd(),cut:+v.cut};x?Object.assign(find('savings',x.id),o):S.savings.push({id:uid(),...o})})}
+const goalNames=()=>[...new Set([...S.goals.map(g=>g.name),...S.savings.map(x=>x.name)])];
+const cutOpts=[[0,'لأ'],[1,'أيوه']];
+const addEntry=(name,amount,date,cut)=>S.savings.push({id:uid(),name,amount,date:date||ymd(),cut:+cut});
+function saveForm(x){form('تعديل تحويش',[{k:'amount',label:'المبلغ (السحب بالسالب)',type:'number',v:x.amount},{k:'name',label:'الهدف',type:'select',options:goalNames().map(n=>[n,n]),v:x.name},{k:'date',label:'التاريخ',type:'date',v:x.date},{k:'cut',label:'يتخصم من رصيد البيت؟',type:'select',options:cutOpts,v:+x.cut||0}],v=>{if(!+v.amount)return bad();Object.assign(find('savings',x.id),v,{amount:+v.amount,cut:+v.cut})})}
+function moveSave(name,sign){form((sign>0?'حوّش في ':'اسحب من ')+name,[{k:'amount',label:'المبلغ',type:'number'},{k:'date',label:'التاريخ',type:'date',v:ymd()},{k:'cut',label:sign>0?'يتخصم من رصيد البيت؟':'يرجع لرصيد البيت؟',type:'select',options:cutOpts,v:0}],v=>{if(!(+v.amount>0))return bad();addEntry(name,sign*v.amount,v.date,v.cut)})}
+function goalForm(old){const g=S.goals.find(x=>x.name===old);form(old?'تعديل الهدف':'هدف جديد',[{k:'name',label:'بتحوش لإيه؟',v:old},{k:'target',label:'محتاج كام؟ (اختياري)',type:'number',v:g?.target||''}],v=>{const n=v.name.trim();if(!n||(n!==old&&goalNames().includes(n)))return bad();
+  if(old)S.savings.forEach(x=>{if(x.name===old)x.name=n});const o={name:n,target:+v.target||0};g?Object.assign(g,o):S.goals.push({id:uid(),...o})})}
+function splitForm(){const names=goalNames();if(!names.length)return alert('ضيف هدف الأول');form('قسّم مبلغ على الأهداف',[...names.map((n,i)=>({k:'g'+i,label:'نصيب '+esc(n),type:'number'})),{k:'date',label:'التاريخ',type:'date',v:ymd()},{k:'cut',label:'يتخصم من رصيد البيت؟',type:'select',options:cutOpts,v:0}],v=>{const parts=names.map((n,i)=>[n,+v['g'+i]||0]).filter(p=>p[1]>0);if(!parts.length)return bad();parts.forEach(([n,a])=>addEntry(n,a,v.date,v.cut))})}
+function goals(){const open=new Set([...document.querySelectorAll('#goalList details[open]')].map(d=>d.dataset.g));
+  $('saveTotal').textContent=money(sum(S.savings));
+  $('goalList').innerHTML=goalNames().map(n=>{const a=S.savings.filter(x=>x.name===n).sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id),t=+S.goals.find(g=>g.name===n)?.target||0,have=sum(a),k=esc(n);
+    return`<div class="card"><div class="item"><div class="main"><h2 style="margin:0">🎯 ${k}</h2></div><button class="s mini" data-gedit="${k}">✏️</button><button class="d mini" data-gdel="${k}">🗑️</button></div><div class="big">${money(have)}</div>${t?`<div class="bar"><i style="width:${Math.max(0,Math.min(100,have/t*100))}%"></i></div><small>الهدف ${money(t)} · ${have>=t?'✅ وصلت':'فاضل '+money(t-have)}</small>`:''}<div class="row" style="margin-top:8px"><button data-gadd="${k}">➕ حوّش</button><button class="s" data-gtake="${k}">➖ اسحب</button></div><details data-g="${k}" ${open.has(n)?'open':''}><summary>السجل (${a.length})</summary>${a.map(x=>item(`<small>${x.date}${+x.cut?' · من/إلى الرصيد':''}</small>`,`<span class="amt">${money(x.amount)}</span>`,'savings',x.id)).join('')}</details></div>`}).join('')||empty('ضيف أول هدف: مصيف، تلاجة، طوارئ...')}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-gadd],[data-gtake],[data-gedit],[data-gdel]');if(!t)return;const d=t.dataset;
+  if(d.gadd)moveSave(d.gadd,1);else if(d.gtake)moveSave(d.gtake,-1);else if(d.gedit)goalForm(d.gedit);
+  else if(confirm('حذف هدف «'+d.gdel+'» وكل المبالغ المسجلة فيه؟')){S.goals=S.goals.filter(g=>g.name!==d.gdel);S.savings=S.savings.filter(x=>x.name!==d.gdel);save()}});
 function extras(){
   $('recurList').innerHTML=S.recur.slice().sort((a,b)=>a.day-b.day).map(r=>{const p=paidThisMonth(r),late=!p&&new Date().getDate()>r.day;return`<div class="card">${item(`<b>${esc(r.name)}</b><small>${money(r.amount)} · يوم ${+r.day} · ${esc(r.category)}</small><small>${p?'✅ اتدفع الشهر ده ('+p.date+')':late?'⚠️ متأخر':'⏳ لسه'}</small>`,'','recur',r.id)}${p?'':`<button class="wide" data-payrec="${r.id}">اتدفع</button>`}</div>`}).join('')||empty('ضيف الإيجار والنت والكهربا وغيرهم');
   const line=(i,done)=>item(`<label style="margin:0;color:var(--t);font-size:16px"><input type="checkbox" data-shop="${i.id}" ${done?'checked':''} style="width:auto;margin-inline-end:8px">${done?`<s>${esc(i.name)}</s>`:esc(i.name)}</label>${done?`<button class="mini" data-buy="${i.id}">➕ سجّله مصروف</button>`:''}`,'','shop',i.id);
@@ -58,10 +72,7 @@ function extras(){
   fill('shopPlace',placeOpts());
   $('shopList').innerHTML=grouped(false)||empty('مفيش حاجة ناقصة');
   $('shopDone').innerHTML=grouped(true)||empty('فاضي');
-  const g={};S.savings.forEach(x=>g[x.name]=(g[x.name]||0)+x.amount);
-  $('saveTotal').textContent=money(sum(S.savings));
-  $('saveGroups').innerHTML=Object.entries(g).map(([k,v])=>`<div class="item"><div class="main">${esc(k)}</div><b>${money(v)}</b></div>`).join('');
-  $('saveList').innerHTML=S.savings.slice().sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id).map(x=>item(`<b>${esc(x.name)}</b><small>${x.date}${+x.cut?' · من الرصيد':''}</small>`,`<span class="amt">${money(x.amount)}</span>`,'savings',x.id)).join('')||empty('لسه ما سجلتش حاجة')}
+  goals()}
 document.addEventListener('change',e=>{const id=e.target.dataset?.shop;if(id){find('shop',id).done=e.target.checked;save()}});
 
 /* الأقساط */
@@ -146,7 +157,7 @@ $('savePreset').onclick=()=>addNamed('desc','presets');$('addPreset').onclick=()
 $('addCat').onclick=()=>{const n=$('catName').value.trim();if(!n||cats().some(c=>c[1]===n))return;setCat(uid(),{name:n});$('catName').value='';save()};
 $('addPlace').onclick=()=>{const n=$('placeName').value.trim();if(!n)return bad();S.places.push({id:uid(),name:n,emoji:$('placeEmoji').value.trim()||'🏪'});$('placeName').value='';save()};
 $('emojiChips').innerHTML=[...'🛒💊🥬🥩🏪⛽🍞🏫🔧🍗🐟☕👕👟💡💧📱🚕🏥🎁🐱💈🧸🍕'].filter(c=>c.trim()).map(c=>`<button data-emoji="${c}">${c}</button>`).join('');
-$('addNote').onclick=()=>noteForm();$('addRecur').onclick=()=>recurForm();$('addSave').onclick=()=>saveForm();
+$('addNote').onclick=()=>noteForm();$('addRecur').onclick=()=>recurForm();$('addGoal').onclick=()=>goalForm();$('splitSave').onclick=splitForm;
 $('addShop').onclick=()=>{const n=$('shopName').value.trim();if(!n)return;S.shop.push({id:uid(),name:n,done:false,placeId:+$('shopPlace').value||null});$('shopName').value='';save()};$('addInst').onclick=()=>instForm();
 ['query','fCat','fPlace','from','to'].forEach(k=>$(k).addEventListener('input',records));
 
