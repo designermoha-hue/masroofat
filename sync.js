@@ -20,6 +20,7 @@ const NOTE={
  recur:(a,x)=>`${a} مصروف شهري «${x.name}»`,
  goals:(a,x)=>`${a} هدف تحويش «${x.name}»`,
  favs:(a,x)=>`${a} مصروف متكرر «${x.desc}»`,
+ paydays:(a,x)=>a==='أضاف'?`سجل قبض ${money(x.amount)}`:null,
  shop:(a,x)=>`${a} في المشتريات «${x.name}»`,
  savings:(a,x)=>`${a} تحويش «${x.name}» ${money(x.amount)}`,
  notes:(a,x)=>`${a} ملاحظة «${x.title}»`,
