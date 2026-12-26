@@ -186,6 +186,17 @@ function markSeen(){seenTimer=0;if(document.hidden||!fresh.size)return;let me=S.
 function watchSeen(){watcher.disconnect();document.querySelectorAll('#recent [data-off],#recordList [data-off]').forEach(b=>watcher.observe(b))}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)watchSeen()});
 
+/* بحث عن المكان فوق قائمة الأماكن: اكتب واضغط على النتيجة، أو اختار من القائمة */
+function placeSearch(sel){const box=document.createElement('div');
+  box.innerHTML='<input type="search" autocomplete="off" placeholder="🔍 ابحث عن المكان" aria-label="ابحث عن المكان" style="margin-bottom:6px"><div class="chips" style="margin:0 0 6px"></div>';sel.before(box);
+  const q=box.firstChild,res=box.lastChild;let found=[];
+  const choose=id=>{sel.value=id;sel.dispatchEvent(new Event('change'));q.value='';res.innerHTML='';q.blur()};
+  q.addEventListener('input',()=>{const w=plain(q.value).split(/\s+/).filter(Boolean);
+    found=w.length?S.places.filter(p=>w.every(x=>plain(p.name+' '+(p.category||'')).includes(x))):[];
+    res.innerHTML=found.map(p=>`<button type="button" data-ps="${p.id}">${esc(p.emoji)} ${esc(p.name)}</button>`).join('')||(w.length?'<small>مفيش مكان بالاسم ده</small>':'')});
+  q.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();if(found.length)choose(found[0].id)}});
+  res.addEventListener('click',e=>{const b=e.target.closest('[data-ps]');if(b)choose(b.dataset.ps)})}
+
 function extras(){
   reminders();payCard();
   $('favList').innerHTML=S.favs.map(f=>item(`<b>${esc(f.desc)}</b><small>${money(f.amount)} · ${esc(f.category)}${f.placeId?' · '+esc(pname(f.placeId)):''}</small>`,'','favs',f.id,`<button data-fav="${f.id}">➕</button>`)).join('')||empty('لسه مفيش');
@@ -407,6 +418,7 @@ const ready=(async()=>{
   await Promise.all(S.expenses.filter(x=>x.hasReceipt&&!x.receipt).map(async x=>{try{const v=await tx('readonly',s=>s.get('r'+x.id));if(okImg(v)){x.receipt=v;delete x.hasReceipt;stored.set(x.id,v)}}catch(e){}}));
   base=JSON.stringify(S);try{if(await keepReceipts())writeLocal()}catch(e){}render()})();
 navigator.storage?.persist?.();
+placeSearch($('shopPlace'));placeSearch($('placeSelect'));
 resetAddPic();$('date').value=ymd();applyLook();render();markRange();
 ready.then(()=>setTimeout(remindNotify,4000));
 const start=new URLSearchParams(location.search).get('go');if(start==='add'||start==='chat')go(start);
