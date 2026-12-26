@@ -1,5 +1,5 @@
 const $=id=>document.getElementById(id),KEY='masroofat_house_web_v1';
-const LISTS=['expenses','places','incomes','cats','presets','notes','insts','visapays','chat','recur','shop','savings','goals','favs'];
+const LISTS=['expenses','places','incomes','cats','presets','notes','insts','visapays','chat','recur','shop','savings','goals','favs','skips'];
 let S={budget:0};for(const k of LISTS)S[k]=[];
 const money=n=>Number(n||0).toLocaleString('ar-EG',{maximumFractionDigits:2})+' ج.م';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -107,14 +107,15 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-pick]');if
 /* التذكير: أقساط ومصاريف شهرية ميعادها خلال 3 أيام أو فات */
 const daysTo=d=>Math.round((new Date(d+'T00:00')-new Date(ymd()+'T00:00'))/864e5);
 function dueList(){const out=[];
-  for(const i of S.insts){const rows=schedule(i).filter(r=>!r.done&&daysTo(r.date)<=3);for(const r of rows)out.push({name:i.name+' · '+rowName(r),amount:r.left,date:r.date,attr:`data-payinst="${i.id}"`,first:r===rows[0]})}
+  for(const i of S.insts){const rows=schedule(i).filter(r=>!r.done&&daysTo(r.date)<=3);for(const r of rows)out.push({key:'i'+i.id+'|'+r.n+r.part,name:i.name+' · '+rowName(r),amount:r.left,date:r.date,attr:`data-payinst="${i.id}"`,first:r===rows[0]})}
   const now=new Date();
   for(const r of S.recur){const due=m=>{const last=new Date(now.getFullYear(),now.getMonth()+m+1,0).getDate();return ymd(new Date(now.getFullYear(),now.getMonth()+m,Math.min(+r.day,last)))};
-    let date=paidThisMonth(r)?due(1):due(0);if(daysTo(date)<=3)out.push({name:r.name,amount:r.amount,date,attr:paidThisMonth(r)?'data-go="recur"':`data-payrec="${r.id}"`,first:true})}
-  return out.sort((a,b)=>a.date.localeCompare(b.date))}
+    let date=paidThisMonth(r)?due(1):due(0);if(daysTo(date)<=3)out.push({key:'r'+r.id+'|'+date,name:r.name,amount:r.amount,date,attr:paidThisMonth(r)?'data-go="recur"':`data-payrec="${r.id}"`,first:true})}
+  return out.filter(x=>!S.skips.some(s=>s.key===x.key)).sort((a,b)=>a.date.localeCompare(b.date))}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-skip]');if(t&&confirm('تتخطى التذكير ده من غير ما تدفع؟')){S.skips.push({id:uid(),key:t.dataset.skip});save()}});
 const when=d=>{const n=daysTo(d);return n<0?'⚠️ متأخر '+(-n)+' يوم':n===0?'النهارده':n===1?'بكرة':'بعد '+n+' أيام'};
 function reminders(){const a=dueList();
-  $('reminders').innerHTML=a.length?`<div class="card" style="border-color:#ffc53d"><h2>🔔 تذكير (${a.length})</h2>${a.map(x=>`<div class="item"><div class="main"><b>${esc(x.name)}</b><small>${money(x.amount)} · ${x.date} · ${when(x.date)}</small></div>${x.first?`<button class="mini" ${x.attr}>ادفع</button>`:''}</div>`).join('')}</div>`:''}
+  $('reminders').innerHTML=a.length?`<div class="card" style="border-color:#ffc53d"><h2>🔔 تذكير (${a.length})</h2>${a.map(x=>`<div class="item"><div class="main"><b>${esc(x.name)}</b><small>${money(x.amount)} · ${x.date} · ${when(x.date)}</small></div>${x.first?`<button class="mini" ${x.attr}>ادفع</button>`:''}<button class="s mini" data-skip="${esc(x.key)}" aria-label="تخطي">✖</button></div>`).join('')}</div>`:''}
 async function remindNotify(){const a=dueList();let last;try{last=localStorage.getItem('msr_reminded')}catch(e){}
   if(!a.length||last===ymd()||!window.Notification||Notification.permission!=='granted')return;
   try{const reg=await navigator.serviceWorker.ready;await reg.showNotification('🔔 عندك '+a.length+' تذكير',{body:a.slice(0,3).map(x=>x.name+' - '+when(x.date)).join('\n'),icon:'icon-192.png',tag:'reminder'});localStorage.setItem('msr_reminded',ymd())}catch(e){}}
