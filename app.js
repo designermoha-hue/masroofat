@@ -11,8 +11,19 @@ function normalize(v){const o={budget:+v?.budget||0};for(const k of LISTS)o[k]=(
   for(const k of['expenses','incomes','visapays','savings','recur','favs'])o[k].forEach(x=>{x.amount=+x.amount||0;x.date=/^\d{4}-\d\d-\d\d$/.test(x.date)?x.date:''});
   o.expenses.forEach(x=>{if(!okImg(x.receipt))x.receipt=null});return o}
 try{S=normalize(JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
-function persist(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){alert('التخزين ممتلئ. صدّر نسخة وقلل صور الإيصالات.')}}
-let onSave=()=>{};function save(){persist();onSave();render()}
+/* تراجع: بنحفظ العناصر اللي اتغيرت في كل خطوة بس، عشان ما نلغيش تغييرات التليفون التاني */
+let base=JSON.stringify(S);const undos=[];
+function changes(){const old=JSON.parse(base),out=[];if(old.budget!==S.budget)out.push({budget:old.budget});
+  for(const l of LISTS){const a=new Map(old[l].map(x=>[x.id,x])),b=new Map(S[l].map(x=>[x.id,x]));
+    for(const id of new Set([...a.keys(),...b.keys()]))if(JSON.stringify(a.get(id))!==JSON.stringify(b.get(id)))out.push({l,id,was:a.get(id)})}
+  return out}
+const undoState=()=>{const b=$('undo');if(b)b.disabled=!undos.length};
+function undo(){const step=undos.pop();if(!step)return;
+  for(const c of step){if(!c.l){S.budget=c.budget;continue}const i=S[c.l].findIndex(x=>x.id===c.id);
+    if(!c.was){if(i>=0)S[c.l].splice(i,1)}else if(i>=0)S[c.l][i]=c.was;else S[c.l].push(c.was)}
+  $('budget').blur();persist();onSave();render();undoState()}
+function persist(){base=JSON.stringify(S);try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){alert('التخزين ممتلئ. صدّر نسخة وقلل صور الإيصالات.')}}
+let onSave=()=>{};function save(){const c=changes();if(c.length){undos.push(c);if(undos.length>20)undos.shift();undoState()}persist();onSave();render()}
 
 /* تصنيفات: الأساسية + تعديلاتك */
 const BASE=['سوبر ماركت','طعام ومشروبات','فواتير','مواصلات','مدارس وأطفال','صحة وأدوية','ملابس','ترفيه','منزل','أقساط','أخرى'];
@@ -153,6 +164,7 @@ let page='home';history.replaceState({p:'home'},'');
 function go(id){if(id===page)return scrollTo(0,0);history.pushState({p:id},'');show(id)}
 addEventListener('popstate',e=>{const d=$('dlg');if(d.open)d.close();show(e.state?.p||'home')});
 $('back').onclick=()=>history.back();
+$('undo').onclick=()=>{if(confirm('تتراجع عن آخر خطوة؟'))undo()};
 function show(id){page=id;$('back').hidden=id==='home';document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x.id===id));document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x.dataset.go===id));scrollTo(0,0)}
 
 document.addEventListener('click',e=>{const t=e.target.closest('[data-go],[data-edit],[data-del],[data-preset],[data-payinst],[data-place],[data-img],[data-use],[data-emoji],[data-payrec],[data-buy],[data-star],[data-fav]');if(!t)return;const d=t.dataset,id=+d.id;

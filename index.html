@@ -19,7 +19,7 @@ dialog{background:var(--p);color:var(--t);border:1px solid var(--line);border-ra
 .empty{text-align:center;color:var(--m);padding:18px}
 .card,header{background:color-mix(in srgb,var(--p) 82%,transparent)}
 </style></head><body>
-<header style="display:flex;align-items:center;gap:8px"><div style="flex:1"><h1>🏠 مصروفات البيت</h1><small>محمد و ريم</small></div><button id="back" class="s" hidden>رجوع ←</button></header><div id="toast"></div>
+<header style="display:flex;align-items:center;gap:8px"><div style="flex:1"><h1>🏠 مصروفات البيت</h1><small>محمد و ريم</small></div><button id="undo" class="s" disabled>↩️ تراجع</button><button id="back" class="s" hidden>رجوع ←</button></header><div id="toast"></div>
 <main class="wrap">
 <section id="home" class="page active">
  <div class="row" style="margin-bottom:12px"><button data-go="add">➕ مصروف جديد</button><button class="s" data-go="recur">⭐ المتكررة</button><button class="s" data-go="chat">🎤 صوتي</button></div>
