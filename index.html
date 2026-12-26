@@ -34,7 +34,7 @@ dialog{background:var(--p);color:var(--t);border:1px solid var(--line);border-ra
  <div class="card"><h2>آخر المصروفات</h2><div id="recent"></div></div>
 </section>
 <section id="add" class="page"><div class="card"><h2>➕ مصروف جديد</h2>
- <label>البيان</label><input id="desc" placeholder="اكتب البيان">
+ <label>البيان</label><input id="desc" placeholder="اكتب البيان"><small id="guessHint"></small>
  <div class="row"><div><label>المبلغ</label><input id="amount" type="number" min="0" step=".01"></div><div><label>الدفع</label><select id="pay"><option value="cash">💵 كاش</option><option value="visa">💳 فيزا</option></select></div></div>
  <div class="row"><div><label>التصنيف</label><select id="category"></select></div><div><label>المكان</label><select id="placeSelect"></select></div></div>
  <label>التاريخ</label><input id="date" type="date"><label>الوقت (اختياري)</label><div class="row"><input id="etime" type="time"><button type="button" id="nowTime" class="s" style="flex:0 0 auto">🕒 دلوقتي</button></div><label>ملاحظات</label><textarea id="enotes" rows="2"></textarea>

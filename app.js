@@ -148,6 +148,31 @@ function payCard(){const p=lastPay(),spent=sum(live().filter(x=>since(x,p)));
   $('payList').innerHTML=[...S.paydays].sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id).map(x=>`<div class="item"><div class="main"><b>${x.date}</b><small>${money(x.amount)}</small></div><button class="s mini" data-report="${x.id}">📊 التقرير</button><button class="d mini" data-del="paydays" data-id="${x.id}">🗑️</button></div>`).join('')||empty('لسه مفيش')}
 document.addEventListener('click',e=>{const t=e.target.closest('[data-report]');if(t)showReport(find('paydays',t.dataset.report).report)});
 
+/* التخمين من الكلام: الأماكن المحفوظة، ثم المصروفات اللي قبل كده، ثم كلمات معروفة (على التليفون نفسه) */
+const words=s=>plain(s).replace(/[^\u0621-\u064Aa-z0-9 ]/g,' ').split(/\s+/).map(w=>w.replace(/^(وبال|وال|بال|لل|ال)(?=..)/,'')).filter(Boolean);
+const SKIP=new Set(words('من في عند على ب بـ و جنيه جنيها ج م دفعت اشتريت جبت مصروف فيزا بالفيزا كاش النهارده امبارح'));
+const KEYS={1:'رز سكر زيت مكرونه لبن جبنه بيض سمنه شاي دقيق بقاله',2:'عيش فطار غدا عشا لحمه فراخ سمك خضار فاكهه مطعم اكل',3:'كهربا كهرباء ميه مياه غاز نت انترنت فاتوره تليفون رصيد ايجار',4:'بنزين سولار مواصلات تاكسي اوبر مترو اتوبيس',5:'مدرسه حضانه درس كراسه كشكول',6:'دوا دواء علاج صيدليه دكتور كشف تحليل',7:'هدوم قميص بنطلون جزمه حذاء',8:'سينما كافيه قهوه فسحه',9:'منظف صابون لمبه سباك نجار'};
+function guess(text){const w=words(text),set=new Set(w),useful=w.filter(x=>!SKIP.has(x)&&!/^\d/.test(x)),g={};
+  if(!w.length)return g;
+  const place=S.places.filter(p=>{const n=words(p.name);return n.length&&n.every(x=>set.has(x)||set.has('و'+x)||set.has('ب'+x))}).sort((a,b)=>b.name.length-a.name.length)[0];
+  const inPlace=new Set(place?words(place.name):[]),item=useful.filter(x=>!inPlace.has(x));
+  let best=null,score=0;
+  for(const x of[...S.favs,...[...S.expenses].sort((a,b)=>b.id-a.id)]){const d=words(x.desc).filter(k=>!SKIP.has(k)&&!/^\d/.test(k));if(!d.length)continue;
+    const hit=d.filter(k=>item.includes(k)||item.includes('و'+k)).length;let s=hit/d.length;if(!hit)continue;if(place&&+x.placeId===place.id)s+=.5;if(s>score){score=s;best=x}}
+  if(score<.5)best=null;
+  g.placeId=place?.id||(best&&find('places',best.placeId)?best.placeId:null);
+  const key=Object.entries(KEYS).find(([,l])=>words(l).some(k=>set.has(k)||set.has('و'+k)));
+  const has=c=>cats().some(x=>x[1]===c)?c:'';
+  g.category=has(placeCat(g.placeId))||has(best?.category)||(key&&cats().find(c=>c[0]===+key[0])?.[1])||'';
+  g.pay=/فيزا/.test(plain(text))?'visa':best?.pay;
+  g.from=best?.desc||'';
+  return g}
+function applyGuess(text){const g=guess(text),got=[];
+  if(g.placeId){$('placeSelect').value=g.placeId;got.push('المكان: '+pname(g.placeId))}
+  if(g.category){$('category').value=g.category;got.push('التصنيف: '+g.category)}
+  if(g.pay)$('pay').value=g.pay;
+  $('guessHint').textContent=got.length?'💡 اقتراح — '+got.join(' · ')+' (راجعه قبل الحفظ)':''}
+
 function extras(){
   reminders();payCard();
   $('favList').innerHTML=S.favs.map(f=>item(`<b>${esc(f.desc)}</b><small>${money(f.amount)} · ${esc(f.category)}${f.placeId?' · '+esc(pname(f.placeId)):''}</small>`,'','favs',f.id,`<button data-fav="${f.id}">➕</button>`)).join('')||empty('لسه مفيش');
@@ -276,7 +301,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-go],[data-
   else if(d.buy)buyShop(+d.buy);
   else if(d.place){go('records');$('fPlace').value=d.place;records()}
   else if(d.img){const x=find('expenses',d.img),dl=$('dlg');dl.onclose=null;dl.innerHTML=`<form method="dialog"><img src="${x.receipt}" style="width:100%"><button class="wide">إغلاق</button></form>`;dl.showModal()}
-  else if(d.use){const m=find('chat',d.use);go('add');$('date').value=ymd(new Date(m.id));$('etime').value=hm(new Date(m.id));fromChat=true;$('desc').value=m.text||'';const n=(m.text||'').replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).match(/\d+(\.\d+)?/);if(n)$('amount').value=n[0]}
+  else if(d.use){const m=find('chat',d.use);go('add');$('date').value=ymd(new Date(m.id));$('etime').value=hm(new Date(m.id));fromChat=true;$('desc').value=m.text||'';const n=plain(m.text).match(/\d+(\.\d+)?/);$('amount').value=n?n[0]:'';$('placeSelect').value='';$('pay').value='cash';$('category').value='أخرى';applyGuess(m.text||'');if(!m.text)$('guessHint').textContent='🎤 التسجيل لسه من غير كتابة. ارجع للشات ودوس ✍️ كتابة، أو اكتب البيان هنا.'}
   else if(d.emoji)$('placeEmoji').value=d.emoji});
 
 let fromChat=false;$('nowTime').onclick=()=>$('etime').value=hm(new Date());
@@ -287,7 +312,7 @@ function shrink(src,max,q=.7,filter){return new Promise((res,rej)=>{const i=new 
 const readFile=f=>new Promise(res=>{const r=new FileReader();r.onload=()=>res(r.result);r.readAsDataURL(f)});
 $('addExpense').onclick=async()=>{const desc=$('desc').value.trim(),a=+$('amount').value;if(!desc||!(a>0))return bad();const img=addPic();
   S.expenses.unshift({id:uid(),desc,amount:a,pay:$('pay').value,category:$('category').value,placeId:+$('placeSelect').value||null,date:$('date').value||ymd(),time:$('etime').value,notes:$('enotes').value.trim(),receipt:img});
-  $('etime').value='';fromChat=false;
+  $('etime').value='';fromChat=false;$('placeSelect').value='';$('guessHint').textContent='';
   ['desc','amount','enotes'].forEach(k=>$(k).value='');resetAddPic();$('pay').value='cash';$('date').value=ymd();go('home');save()};
 $('addCat').onclick=()=>{const n=$('catName').value.trim();if(!n||cats().some(c=>c[1]===n))return;setCat(uid(),{name:n});$('catName').value='';save()};
 $('addPlace').onclick=()=>{const n=$('placeName').value.trim();if(!n)return bad();S.places.push({id:uid(),name:n,emoji:$('placeEmoji').value.trim()||'🏪',category:$('placeCat').value});$('placeName').value=$('placeCat').value='';save()};
@@ -295,6 +320,7 @@ $('emojiChips').innerHTML=[...'🛒💊🥬🥩🏪⛽🍞🏫🔧🍗🐟☕�
 $('payday').onclick=payday;$('addNote').onclick=()=>noteForm();$('addRecur').onclick=()=>recurForm();$('addGoal').onclick=()=>goalForm();$('splitSave').onclick=splitForm;
 $('addShop').onclick=()=>{const n=$('shopName').value.trim();if(!n)return;S.shop.push({id:uid(),name:n,done:false,placeId:+$('shopPlace').value||null});$('shopName').value='';save()};$('addInst').onclick=()=>instForm();
 linkPlace($('placeSelect'),$('category'));
+$('desc').addEventListener('change',()=>applyGuess($('desc').value));
 ['query','fCat','fPlace','from','to','sort'].forEach(k=>$(k).addEventListener('input',records));
 
 /* نسخة احتياطية */
