@@ -13,7 +13,7 @@ const url=(p,query='')=>`${cfg.db}/families/${cfg.code}${p}.json${query}`;
 async function api(p,opt,query){const r=await fetch(url(p,query),{cache:'no-store',...opt});if(!r.ok)throw new Error(r.status);return r.json()}
 
 const NOTE={
- expenses:(a,x)=>`${a} مصروف «${x.desc}» بمبلغ ${money(x.amount)}`,
+ expenses:(a,x)=>`${a} مصروف «${x.desc}» بمبلغ ${money(x.amount)}${x.off?' (موقوف)':''}`,
  incomes:(a,x)=>`${a} فلوس (${x.source}) ${money(x.amount)}`,
  visapays:(a,x)=>`${a} سداد فيزا ${money(x.amount)}`,
  insts:(a,x)=>`${a} قسط «${x.name}»`,
