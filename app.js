@@ -36,11 +36,15 @@ const BASE=['سوبر ماركت','طعام ومشروبات','فواتير','م
 function cats(){const m=new Map(BASE.map((n,i)=>[i+1,n]));for(const c of S.cats)c.removed?m.delete(c.id):m.set(c.id,String(c.name));return[...m]}
 function setCat(id,data){S.cats=S.cats.filter(c=>c.id!==id);S.cats.push({id,...data})}
 const pname=id=>find('places',id)?.name||'';
+const placeCat=id=>find('places',id)?.category||'';
+function applyPlaceCat(p){if(!p.category)return;for(const l of['expenses','favs'])S[l].forEach(x=>{if(+x.placeId===p.id)x.category=p.category})}
+function linkPlace(place,cat){if(place&&cat)place.addEventListener('change',()=>{const c=placeCat(place.value);if(c)cat.value=c})}
 
 /* نافذة تعديل عامة */
 function form(title,fields,done){const d=$('dlg');
   d.innerHTML=`<form method="dialog"><h2>${esc(title)}</h2>${fields.map(f=>`<label>${f.label}</label>`+(f.type==='image'?`<div data-img-field="${f.k}"></div>`:f.type==='select'?`<select name="${f.k}">${f.options.map(([v,t])=>`<option value="${esc(v)}" ${String(v)===String(f.v??'')?'selected':''}>${esc(t)}</option>`).join('')}</select>`:f.type==='textarea'?`<textarea name="${f.k}" rows="4">${esc(f.v)}</textarea>`:`<input name="${f.k}" type="${f.type||'text'}" step="any" value="${esc(f.v)}">`)).join('')}<div class="row" style="margin-top:14px"><button value="ok">حفظ</button><button value="no" class="s" formnovalidate>إلغاء</button></div></form>`;
   const pics=fields.filter(f=>f.type==='image').map(f=>[f.k,picker(d.querySelector(`[data-img-field="${f.k}"]`),f.v)]);
+  linkPlace(d.querySelector('[name=placeId]'),d.querySelector('[name=category]'));
   d.returnValue='';d.onclose=()=>{if(d.returnValue==='ok'){const v=Object.fromEntries(new FormData(d.querySelector('form')));for(const[k,get]of pics)v[k]=get();if(done(v)!==false)save()}};d.showModal()}
 const catOpts=cur=>{const l=cats().map(([,n])=>[n,n]);if(cur&&!l.some(x=>x[0]===cur))l.push([cur,cur]);return l};
 const placeOpts=()=>[['','بدون مكان'],...S.places.map(p=>[p.id,p.name])];
@@ -51,13 +55,12 @@ const EDIT={
  expenses:x=>form('تعديل مصروف',[{k:'desc',label:'البيان',v:x.desc},{k:'amount',label:'المبلغ',type:'number',v:x.amount},{k:'pay',label:'الدفع',type:'select',options:payOpts,v:x.pay||'cash'},{k:'category',label:'التصنيف',type:'select',options:catOpts(x.category),v:x.category},{k:'placeId',label:'المكان',type:'select',options:placeOpts(),v:x.placeId||''},{k:'date',label:'التاريخ',type:'date',v:x.date},{k:'notes',label:'ملاحظات',type:'textarea',v:x.notes},{k:'receipt',label:'صورة الإيصال',type:'image',v:x.receipt}],v=>{if(!v.desc.trim()||!(+v.amount>0))return bad();const e=find('expenses',x.id),img=v.receipt;delete v.receipt;Object.assign(e,v,{amount:+v.amount,placeId:v.placeId?+v.placeId:null});if(img!==x.receipt){e.receipt=img;e.receiptV=uid();delete e.hasReceipt}}),
  incomes:x=>form('تعديل مبلغ مضاف',[{k:'source',label:'النوع',v:x.source},{k:'amount',label:'المبلغ',type:'number',v:x.amount},{k:'date',label:'التاريخ',type:'date',v:x.date},{k:'notes',label:'تفاصيل',v:x.notes}],v=>{if(!(+v.amount>0))return bad();Object.assign(find('incomes',x.id),v,{amount:+v.amount})}),
  visapays:x=>form('تعديل سداد',[{k:'amount',label:'المبلغ',type:'number',v:x.amount},{k:'date',label:'التاريخ',type:'date',v:x.date}],v=>{if(!(+v.amount>0))return bad();Object.assign(find('visapays',x.id),v,{amount:+v.amount})}),
- places:x=>form('تعديل مكان',[{k:'name',label:'الاسم',v:x.name},{k:'emoji',label:'الرمز (أي إيموجي)',v:x.emoji}],v=>{if(!v.name.trim())return bad();Object.assign(find('places',x.id),v)}),
- presets:x=>form('تعديل بيان ثابت',[{k:'name',label:'البيان',v:x.name}],v=>{if(!v.name.trim())return bad();find('presets',x.id).name=v.name.trim()}),
+ places:x=>form('تعديل مكان',[{k:'name',label:'الاسم',v:x.name},{k:'emoji',label:'الرمز (أي إيموجي)',v:x.emoji},{k:'category',label:'التصنيف (بيتعدل في المصروفات القديمة كمان)',type:'select',options:[['','من غير تصنيف ثابت'],...catOpts(x.category)],v:x.category||''}],v=>{if(!v.name.trim())return bad();const p=find('places',x.id);Object.assign(p,v);applyPlaceCat(p)}),
  favs:x=>form('تعديل',[{k:'desc',label:'البيان',v:x.desc},{k:'amount',label:'المبلغ',type:'number',v:x.amount},{k:'category',label:'التصنيف',type:'select',options:catOpts(x.category),v:x.category},{k:'placeId',label:'المكان',type:'select',options:placeOpts(),v:x.placeId||''}],v=>{if(!v.desc.trim()||!(+v.amount>0))return bad();Object.assign(find('favs',x.id),v,{amount:+v.amount,placeId:+v.placeId||null})}),
  notes:x=>noteForm(x),insts:x=>instForm(x),recur:x=>recurForm(x),savings:x=>saveForm(x),
  shop:x=>form('تعديل',[{k:'name',label:'الصنف',v:x.name},{k:'placeId',label:'المكان',type:'select',options:placeOpts(),v:x.placeId||''}],v=>{if(!v.name.trim())return bad();Object.assign(find('shop',x.id),{name:v.name.trim(),placeId:+v.placeId||null})}),
  chat:x=>form(x.audio?'اكتب اللي في التسجيل':'تعديل رسالة',[{k:'text',label:'النص',type:'textarea',v:x.text}],v=>{find('chat',x.id).text=v.text.trim()}),
- cats:(x,id)=>{const old=cats().find(c=>c[0]===id)[1];form('تعديل تصنيف',[{k:'name',label:'الاسم',v:old}],v=>{const n=v.name.trim();if(!n)return bad();setCat(id,{name:n});S.expenses.forEach(e=>{if(e.category===old)e.category=n})})}
+ cats:(x,id)=>{const old=cats().find(c=>c[0]===id)[1];form('تعديل تصنيف',[{k:'name',label:'الاسم',v:old}],v=>{const n=v.name.trim();if(!n)return bad();setCat(id,{name:n});for(const l of['expenses','favs','recur','places'])S[l].forEach(e=>{if(e.category===old)e.category=n})})}
 };
 function noteForm(x){form(x?'تعديل ملاحظة':'ملاحظة جديدة',[{k:'title',label:'العنوان',v:x?.title},{k:'body',label:'الملاحظة',type:'textarea',v:x?.body}],v=>{if(!v.title.trim()&&!v.body.trim())return false;x?Object.assign(find('notes',x.id),v):S.notes.unshift({id:uid(),date:ymd(),...v})})}
 
@@ -66,7 +69,7 @@ const paidThisMonth=r=>live().find(e=>+e.recId===r.id&&e.date.startsWith(ymd().s
 function recurForm(x){form(x?'تعديل مصروف شهري':'مصروف شهري ثابت',[{k:'name',label:'الاسم',v:x?.name},{k:'amount',label:'المبلغ',type:'number',v:x?.amount},{k:'day',label:'بيتدفع يوم كام في الشهر',type:'number',v:x?.day||1},{k:'category',label:'التصنيف',type:'select',options:catOpts(x?.category),v:x?.category||'فواتير'},{k:'pay',label:'الدفع',type:'select',options:payOpts,v:x?.pay||'cash'}],v=>{if(!v.name.trim()||!(+v.amount>0))return bad();const o={...v,name:v.name.trim(),amount:+v.amount,day:Math.min(31,Math.max(1,Math.round(+v.day)||1))};x?Object.assign(find('recur',x.id),o):S.recur.push({id:uid(),...o})})}
 function payRecur(id){const r=find('recur',id);form('دفع '+r.name,[{k:'amount',label:'المبلغ',type:'number',v:r.amount},{k:'date',label:'التاريخ',type:'date',v:ymd()}],v=>{if(!(+v.amount>0))return bad();S.expenses.unshift({id:uid(),desc:r.name,amount:+v.amount,pay:r.pay,category:r.category,placeId:null,date:v.date||ymd(),notes:'',receipt:null,recId:r.id})})}
 /* المشتريات */
-function buyShop(id){const i=find('shop',id);form('سجّل '+i.name+' كمصروف',[{k:'amount',label:'المبلغ',type:'number'},{k:'pay',label:'الدفع',type:'select',options:payOpts,v:'cash'},{k:'category',label:'التصنيف',type:'select',options:catOpts(),v:'سوبر ماركت'},{k:'placeId',label:'المكان',type:'select',options:placeOpts(),v:i.placeId||''}],v=>{if(!(+v.amount>0))return bad();S.expenses.unshift({id:uid(),desc:i.name,amount:+v.amount,pay:v.pay,category:v.category,placeId:+v.placeId||null,date:ymd(),notes:'',receipt:null});S.shop=S.shop.filter(x=>x.id!==i.id)})}
+function buyShop(id){const i=find('shop',id);form('سجّل '+i.name+' كمصروف',[{k:'amount',label:'المبلغ',type:'number'},{k:'pay',label:'الدفع',type:'select',options:payOpts,v:'cash'},{k:'category',label:'التصنيف',type:'select',options:catOpts(),v:placeCat(i.placeId)||'سوبر ماركت'},{k:'placeId',label:'المكان',type:'select',options:placeOpts(),v:i.placeId||''}],v=>{if(!(+v.amount>0))return bad();S.expenses.unshift({id:uid(),desc:i.name,amount:+v.amount,pay:v.pay,category:v.category,placeId:+v.placeId||null,date:ymd(),notes:'',receipt:null});S.shop=S.shop.filter(x=>x.id!==i.id)})}
 /* التحويش */
 const goalNames=()=>[...new Set([...S.goals.map(g=>g.name),...S.savings.map(x=>x.name)])];
 const cutOpts=[[0,'لأ'],[1,'أيوه']];
@@ -101,7 +104,24 @@ function clearQuick(){$('quick').value='';quickSearch()}
 $('quick').addEventListener('input',quickSearch);
 document.addEventListener('click',e=>{const t=e.target.closest('[data-pick]');if(t)pick(t.dataset.pick)});
 
+/* التذكير: أقساط ومصاريف شهرية ميعادها خلال 3 أيام أو فات */
+const daysTo=d=>Math.round((new Date(d+'T00:00')-new Date(ymd()+'T00:00'))/864e5);
+function dueList(){const out=[];
+  for(const i of S.insts){const rows=schedule(i).filter(r=>!r.done&&daysTo(r.date)<=3);for(const r of rows)out.push({name:i.name+' · '+rowName(r),amount:r.left,date:r.date,attr:`data-payinst="${i.id}"`,first:r===rows[0]})}
+  const now=new Date();
+  for(const r of S.recur){const due=m=>{const last=new Date(now.getFullYear(),now.getMonth()+m+1,0).getDate();return ymd(new Date(now.getFullYear(),now.getMonth()+m,Math.min(+r.day,last)))};
+    let date=paidThisMonth(r)?due(1):due(0);if(daysTo(date)<=3)out.push({name:r.name,amount:r.amount,date,attr:paidThisMonth(r)?'data-go="recur"':`data-payrec="${r.id}"`,first:true})}
+  return out.sort((a,b)=>a.date.localeCompare(b.date))}
+const when=d=>{const n=daysTo(d);return n<0?'⚠️ متأخر '+(-n)+' يوم':n===0?'النهارده':n===1?'بكرة':'بعد '+n+' أيام'};
+function reminders(){const a=dueList();
+  $('reminders').innerHTML=a.length?`<div class="card" style="border-color:#ffc53d"><h2>🔔 تذكير (${a.length})</h2>${a.map(x=>`<div class="item"><div class="main"><b>${esc(x.name)}</b><small>${money(x.amount)} · ${x.date} · ${when(x.date)}</small></div>${x.first?`<button class="mini" ${x.attr}>ادفع</button>`:''}</div>`).join('')}</div>`:''}
+async function remindNotify(){const a=dueList();let last;try{last=localStorage.getItem('msr_reminded')}catch(e){}
+  if(!a.length||last===ymd()||!window.Notification||Notification.permission!=='granted')return;
+  try{const reg=await navigator.serviceWorker.ready;await reg.showNotification('🔔 عندك '+a.length+' تذكير',{body:a.slice(0,3).map(x=>x.name+' - '+when(x.date)).join('\n'),icon:'icon-192.png',tag:'reminder'});localStorage.setItem('msr_reminded',ymd())}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){reminders();remindNotify()}});
+
 function extras(){
+  reminders();
   $('favList').innerHTML=S.favs.map(f=>item(`<b>${esc(f.desc)}</b><small>${money(f.amount)} · ${esc(f.category)}${f.placeId?' · '+esc(pname(f.placeId)):''}</small>`,'','favs',f.id,`<button data-fav="${f.id}">➕</button>`)).join('')||empty('لسه مفيش');
   $('recurList').innerHTML=S.recur.slice().sort((a,b)=>a.day-b.day).map(r=>{const p=paidThisMonth(r),late=!p&&new Date().getDate()>r.day;return`<div class="card">${item(`<b>${esc(r.name)}</b><small>${money(r.amount)} · يوم ${+r.day} · ${esc(r.category)}</small><small>${p?'✅ اتدفع الشهر ده ('+p.date+')':late?'⚠️ متأخر':'⏳ لسه'}</small>`,'','recur',r.id)}${p?'':`<button class="wide" data-payrec="${r.id}">اتدفع</button>`}</div>`}).join('')||empty('ضيف الإيجار والنت والكهربا وغيرهم');
   const line=(i,done)=>item(`<label style="margin:0;color:var(--t);font-size:16px"><input type="checkbox" data-shop="${i.id}" ${done?'checked':''} style="width:auto;margin-inline-end:8px">${done?`<s>${esc(i.name)}</s>`:esc(i.name)}</label>${done?`<button class="mini" data-buy="${i.id}">➕ سجّله مصروف</button>`:''}`,'','shop',i.id);
@@ -145,12 +165,18 @@ const btns=(l,id)=>`<button class="s mini" data-edit="${l}" data-id="${id}">✏�
 const item=(main,amt,l,id,extra='')=>`<div class="item">${extra}<div class="main">${main}</div><div class="side">${amt}${btns(l,id)}</div></div>`;
 const empty=t=>`<div class="empty">${t}</div>`;
 const live=()=>S.expenses.filter(x=>!x.off); /* المصروفات المحسوبة (من غير الموقوفة) */
+const ord=x=>x.ord??x.id;
+const byDate=(a,b)=>b.date.localeCompare(a.date)||ord(b)-ord(a);
+const SORT={date:byDate,old:(a,b)=>byDate(b,a),high:(a,b)=>b.amount-a.amount||byDate(a,b),low:(a,b)=>a.amount-b.amount||byDate(a,b)};
+function move(id,dir){const list=shown,i=list.findIndex(x=>x.id===id),x=list[i],y=list[i+dir];if(!y||y.date!==x.date)return alert('الترتيب بيتغير بين مصروفات نفس اليوم بس. لو عايز تنقله ليوم تاني عدّل تاريخه.');const a=ord(x),b=ord(y);x.ord=b;y.ord=a;save()}
+let shown=[];
 const favOf=x=>S.favs.find(f=>f.desc===x.desc);
-const row=x=>item(`${x.off?'<small>⏸️ موقوف، مش محسوب</small>':''}<b style="${x.off?'text-decoration:line-through':''}">${esc(x.desc)}</b><small>${esc(x.category)} · ${x.date}${x.placeId?' · '+esc(pname(x.placeId)):''}${x.pay==='visa'?' · 💳 فيزا':''}</small>${x.notes?`<small>${esc(x.notes)}</small>`:''}`,`<span class="amt" style="color:var(--r)">-${money(x.amount)}</span><button class="s mini" data-star="${x.id}" style="${favOf(x)?'color:#ffc53d':''}">${favOf(x)?'★':'☆'}</button> `,'expenses',x.id,`<button class="dot${x.off?' off':''}" data-off="${x.id}" title="${x.off?'رجّعه للحساب':'وقّفه من الحساب'}" aria-label="${x.off?'رجّعه للحساب':'وقّفه من الحساب'}"></button>`+(x.receipt?`<img class="thumb" src="${x.receipt}" data-img="${x.id}">`:''));
+const row=x=>item(`${x.off?'<small>⏸️ موقوف، مش محسوب</small>':''}<b style="${x.off?'text-decoration:line-through':''}">${esc(x.desc)}</b><small>${esc(x.category)} · ${x.date}${x.placeId?' · '+esc(pname(x.placeId)):''}${x.pay==='visa'?' · 💳 فيزا':''}</small>${x.notes?`<small>${esc(x.notes)}</small>`:''}`,`<span class="amt" style="color:var(--r)">-${money(x.amount)}</span><button class="s mini" data-star="${x.id}" style="${favOf(x)?'color:#ffc53d':''}">${favOf(x)?'★':'☆'}</button> `,'expenses',x.id,`<button data-off="${x.id}" aria-label="${x.off?'رجّعه للحساب':'وقّفه من الحساب'}" style="background:none;padding:0;font-size:22px;flex:0 0 28px">${x.off?'⚪':'🟢'}</button>`+(x.receipt?`<img class="thumb" src="${x.receipt}" data-img="${x.id}">`:''));
 function fill(id,list){const el=$(id),v=el.value;el.innerHTML=list.map(([a,b])=>`<option value="${esc(a)}">${esc(b)}</option>`).join('');if(list.some(x=>String(x[0])===v))el.value=v}
 function records(){const q=$('query').value.toLowerCase(),c=$('fCat').value,p=$('fPlace').value,f=$('from').value,t=$('to').value;
   const a=S.expenses.filter(x=>[x.desc,x.category,x.amount,x.date,x.notes,pname(x.placeId)].join(' ').toLowerCase().includes(q)&&(!c||x.category===c)&&(!p||String(x.placeId)===p)&&(!f||x.date>=f)&&(!t||x.date<=t));
-  $('recordList').innerHTML=(a.length?`<small>${a.length} عملية · ${money(sum(a.filter(x=>!x.off)))}</small>`:'')+(a.map(row).join('')||empty('لا توجد نتائج'))}
+  a.sort(SORT[$('sort').value]||byDate);shown=a;
+  $('recordList').innerHTML=(a.length?`<small>${a.length} عملية · ${money(sum(a.filter(x=>!x.off)))}</small>`:'')+(a.map(x=>{const h=row(x);return $('sort').value==='date'?h.replace('<div class="side">',`<div style="display:flex;flex-direction:column;gap:3px"><button class="s mini" data-up="${x.id}" aria-label="لفوق">▲</button><button class="s mini" data-down="${x.id}" aria-label="لتحت">▼</button></div><div class="side">`):h}).join('')||empty('لا توجد نتائج'))}
 let chatSig='';
 function chat(){const sig=JSON.stringify(S.chat);if(sig===chatSig)return;chatSig=sig;
   $('chatList').innerHTML=[...S.chat].sort((a,b)=>a.id-b.id).slice(-60).map(m=>`<div class="msg ${m.dev===DEV?'me':''}"><small>${esc(m.by)} · ${new Date(m.id).toLocaleString('ar-EG',{dateStyle:'short',timeStyle:'short'})}</small>${m.audio?`<audio controls data-audio="${m.id}"></audio>`:''}<div>${esc(m.text)}</div><button class="s mini" data-edit="chat" data-id="${m.id}">${m.audio?'✍️ كتابة':'✏️'}</button> <button class="s mini" data-use="${m.id}">➕ سجّله مصروف</button> <button class="d mini" data-del="chat" data-id="${m.id}">🗑️</button></div>`).join('')||empty('سجّل رسالة صوتية أو اكتب');
@@ -164,13 +190,11 @@ function render(){
   $('visaDue').textContent=money(due);
   $('visaList').innerHTML=S.visapays.slice().sort((a,b)=>b.id-a.id).slice(0,5).map(x=>item(`<b>سداد</b><small>${x.date}</small>`,`<span class="amt">${money(x.amount)}</span>`,'visapays',x.id)).join('');
   $('incomeList').innerHTML=S.incomes.slice().sort((a,b)=>b.id-a.id).map(x=>item(`<b>${esc(x.source)}</b><small>${x.date} ${esc(x.notes)}</small>`,`<span class="amt" style="color:var(--g)">+${money(x.amount)}</span>`,'incomes',x.id)).join('');
-  const ex=S.expenses.slice().sort((a,b)=>b.id-a.id);S.expenses=ex;
+  const ex=S.expenses.slice().sort(byDate);S.expenses=ex;
   $('recent').innerHTML=ex.slice(0,5).map(row).join('')||empty('لا توجد مصروفات');
-  fill('category',catOpts());fill('fCat',[['','الكل'],...catOpts()]);fill('placeSelect',placeOpts());fill('fPlace',[['','الكل'],...placeOpts().slice(1)]);
-  $('presetChips').innerHTML=S.presets.map(p=>`<button data-preset="${p.id}">${esc(p.name)}</button>`).join('');
-  $('presetList').innerHTML=S.presets.map(p=>item(esc(p.name),'','presets',p.id)).join('')||empty('لا يوجد');
+  fill('category',catOpts());fill('placeCat',[['','من غير تصنيف ثابت'],...catOpts()]);fill('fCat',[['','الكل'],...catOpts()]);fill('placeSelect',placeOpts());fill('fPlace',[['','الكل'],...placeOpts().slice(1)]);
   $('catList').innerHTML=cats().map(([id,n])=>item(esc(n),'','cats',id)).join('');
-  $('placeList').innerHTML=S.places.map(p=>{const a=live().filter(x=>+x.placeId===p.id);return`<div class="card">${item(`<b>${esc(p.emoji)} ${esc(p.name)}</b><small>${a.length} تعاملات · ${money(sum(a))}</small>`,'','places',p.id)}<button class="s mini" data-place="${p.id}">عرض التعاملات</button></div>`}).join('');
+  $('placeList').innerHTML=S.places.map(p=>{const a=live().filter(x=>+x.placeId===p.id);return`<div class="card">${item(`<b>${esc(p.emoji)} ${esc(p.name)}</b><small>${p.category?esc(p.category)+' · ':''}${a.length} تعاملات · ${money(sum(a))}</small>`,'','places',p.id)}<button class="s mini" data-place="${p.id}">عرض التعاملات</button></div>`}).join('');
   $('noteList').innerHTML=S.notes.slice().sort((a,b)=>b.id-a.id).map(n=>`<div class="card">${item(`<b>${esc(n.title)}</b><small>${esc(n.date)}</small><div style="white-space:pre-wrap">${esc(n.body)}</div>`,'','notes',n.id)}</div>`).join('')||empty('لا توجد ملاحظات');
   const open=new Set([...document.querySelectorAll('#instList details[open]')].map(d=>d.dataset.id));
   $('instList').innerHTML=S.insts.map(i=>{const p=instPaid(i),sc=schedule(i),next=sc.find(r=>!r.done);return`<div class="card">${item(`<b>${esc(i.name)}</b><small>الإجمالي ${money(i.total)} · القسط ${money(i.monthly)} · ${+i.months} شهر</small>`,'','insts',i.id)}<div class="bar"><i style="width:${Math.min(100,p/i.total*100)}%"></i></div><div class="row"><div class="stat"><small>المدفوع</small><b>${money(p)}</b></div><div class="stat"><small>المتبقي</small><b>${money(Math.max(0,i.total-p))}</b></div></div><small>${next?'الجاي: '+rowName(next)+' · '+money(next.left)+' · '+next.date+(next.date<ymd()?' ⚠️ متأخر':''):'✅ خلص'}</small>${next?`<button class="wide" data-payinst="${i.id}">${+i.halves?'دفعت '+next.part:'دفعت قسط'}</button>`:''}<details data-id="${i.id}" ${open.has(String(i.id))?'open':''}><summary>جدول الأقساط</summary>${sc.map(r=>`<div class="item"><div class="main">${rowName(r)}<small>${r.date}</small></div><div>${money(r.amt)} ${r.done?'✅':'⏳'}</div></div>`).join('')}</details></div>`}).join('')||empty('لا توجد أقساط');
@@ -185,14 +209,15 @@ $('back').onclick=()=>history.back();
 $('undo').onclick=()=>{if(confirm('تتراجع عن آخر خطوة؟'))undo()};
 function show(id){page=id;$('back').hidden=id==='home';document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x.id===id));document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x.dataset.go===id));scrollTo(0,0)}
 
-document.addEventListener('click',e=>{const t=e.target.closest('[data-go],[data-edit],[data-del],[data-preset],[data-payinst],[data-place],[data-img],[data-use],[data-emoji],[data-payrec],[data-buy],[data-star],[data-fav],[data-off]');if(!t)return;const d=t.dataset,id=+d.id;
+document.addEventListener('click',e=>{const t=e.target.closest('[data-go],[data-edit],[data-del],[data-payinst],[data-place],[data-img],[data-use],[data-emoji],[data-payrec],[data-buy],[data-star],[data-fav],[data-off],[data-up],[data-down]');if(!t)return;const d=t.dataset,id=+d.id;
   if(d.go)go(d.go);
   else if(d.edit)EDIT[d.edit](d.edit==='cats'?null:find(d.edit,id),id);
   else if(d.del){if(!confirm('متأكد من الحذف؟'))return;if(d.del==='cats')setCat(id,{removed:true});else S[d.del]=S[d.del].filter(x=>x.id!==id);save()}
-  else if(d.preset)$('desc').value=find('presets',d.preset).name;
   else if(d.payinst)payInst(+d.payinst);
   else if(d.payrec)payRecur(+d.payrec);
   else if(d.star)toggleStar(+d.star);
+  else if(d.up)move(+d.up,-1);
+  else if(d.down)move(+d.down,1);
   else if(d.off){const x=find('expenses',d.off);x.off=x.off?0:1;save()}
   else if(d.fav)useFav(+d.fav);
   else if(d.buy)buyShop(+d.buy);
@@ -209,14 +234,13 @@ const readFile=f=>new Promise(res=>{const r=new FileReader();r.onload=()=>res(r.
 $('addExpense').onclick=async()=>{const desc=$('desc').value.trim(),a=+$('amount').value;if(!desc||!(a>0))return bad();const img=addPic();
   S.expenses.unshift({id:uid(),desc,amount:a,pay:$('pay').value,category:$('category').value,placeId:+$('placeSelect').value||null,date:$('date').value||ymd(),notes:$('enotes').value.trim(),receipt:img});
   ['desc','amount','enotes'].forEach(k=>$(k).value='');resetAddPic();$('pay').value='cash';$('date').value=ymd();go('home');save()};
-function addNamed(input,list){const n=$(input).value.trim();if(!n)return;if(!S[list].some(x=>x.name===n))S[list].push({id:uid(),name:n});if(input!=='desc')$(input).value='';save()}
-$('savePreset').onclick=()=>addNamed('desc','presets');$('addPreset').onclick=()=>addNamed('presetName','presets');
 $('addCat').onclick=()=>{const n=$('catName').value.trim();if(!n||cats().some(c=>c[1]===n))return;setCat(uid(),{name:n});$('catName').value='';save()};
-$('addPlace').onclick=()=>{const n=$('placeName').value.trim();if(!n)return bad();S.places.push({id:uid(),name:n,emoji:$('placeEmoji').value.trim()||'🏪'});$('placeName').value='';save()};
+$('addPlace').onclick=()=>{const n=$('placeName').value.trim();if(!n)return bad();S.places.push({id:uid(),name:n,emoji:$('placeEmoji').value.trim()||'🏪',category:$('placeCat').value});$('placeName').value=$('placeCat').value='';save()};
 $('emojiChips').innerHTML=[...'🛒💊🥬🥩🏪⛽🍞🏫🔧🍗🐟☕👕👟💡💧📱🚕🏥🎁🐱💈🧸🍕'].filter(c=>c.trim()).map(c=>`<button data-emoji="${c}">${c}</button>`).join('');
 $('addNote').onclick=()=>noteForm();$('addRecur').onclick=()=>recurForm();$('addGoal').onclick=()=>goalForm();$('splitSave').onclick=splitForm;
 $('addShop').onclick=()=>{const n=$('shopName').value.trim();if(!n)return;S.shop.push({id:uid(),name:n,done:false,placeId:+$('shopPlace').value||null});$('shopName').value='';save()};$('addInst').onclick=()=>instForm();
-['query','fCat','fPlace','from','to'].forEach(k=>$(k).addEventListener('input',records));
+linkPlace($('placeSelect'),$('category'));
+['query','fCat','fPlace','from','to','sort'].forEach(k=>$(k).addEventListener('input',records));
 
 /* نسخة احتياطية */
 function dl(text,name,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
@@ -262,5 +286,6 @@ const ready=(async()=>{
   base=JSON.stringify(S);try{if(await keepReceipts())writeLocal()}catch(e){}render()})();
 navigator.storage?.persist?.();
 resetAddPic();$('date').value=ymd();applyLook();render();
+ready.then(()=>setTimeout(remindNotify,4000));
 const start=new URLSearchParams(location.search).get('go');if(start==='add'||start==='chat')go(start);
 if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});

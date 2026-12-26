@@ -24,6 +24,7 @@ dialog{background:var(--p);color:var(--t);border:1px solid var(--line);border-ra
 <main class="wrap">
 <section id="home" class="page active">
  <div class="row" style="margin-bottom:12px"><button data-go="add">➕ مصروف جديد</button><button class="s" data-go="recur">⭐ المتكررة</button><button class="s" data-go="chat">🎤 صوتي</button></div>
+ <div id="reminders"></div>
  <div class="card"><input id="quick" type="search" autocomplete="off" placeholder="🔍 دور على مصروف: الاسم أو المكان أو التصنيف"><div id="quickList"></div></div>
  <div class="card"><h2>رصيد البيت</h2><small>الرصيد المتبقي</small><div id="remaining" class="big"></div><div class="grid" id="stats"></div>
   <label>المبلغ الأساسي اللي معاك</label><div class="row"><input id="budget" type="number" min="0"><button id="saveBudget" style="flex:0 0 auto">حفظ</button></div></div>
@@ -32,12 +33,12 @@ dialog{background:var(--p);color:var(--t);border:1px solid var(--line);border-ra
  <div class="card"><h2>آخر المصروفات</h2><div id="recent"></div></div>
 </section>
 <section id="add" class="page"><div class="card"><h2>➕ مصروف جديد</h2>
- <label>البيان</label><input id="desc" placeholder="اختار من تحت أو اكتب"><div id="presetChips" class="chips"></div><button id="savePreset" class="s mini" style="margin-top:8px">📌 ثبّت البيان المكتوب</button>
+ <label>البيان</label><input id="desc" placeholder="اكتب البيان">
  <div class="row"><div><label>المبلغ</label><input id="amount" type="number" min="0" step=".01"></div><div><label>الدفع</label><select id="pay"><option value="cash">💵 كاش</option><option value="visa">💳 فيزا</option></select></div></div>
  <div class="row"><div><label>التصنيف</label><select id="category"></select></div><div><label>المكان</label><select id="placeSelect"></select></div></div>
  <label>التاريخ</label><input id="date" type="date"><label>ملاحظات</label><textarea id="enotes" rows="2"></textarea>
  <label>صورة الإيصال</label><div id="receiptPick"></div><button id="addExpense" class="wide">حفظ المصروف</button></div></section>
-<section id="records" class="page"><div class="card"><h2>📋 السجل</h2><input id="query" placeholder="بحث..."><div class="row"><div><label>التصنيف</label><select id="fCat"></select></div><div><label>المكان</label><select id="fPlace"></select></div></div><div class="row"><div><label>من</label><input id="from" type="date"></div><div><label>إلى</label><input id="to" type="date"></div></div><div id="recordList"></div></div></section>
+<section id="records" class="page"><div class="card"><h2>📋 السجل</h2><input id="query" placeholder="بحث..."><div class="row"><div><label>التصنيف</label><select id="fCat"></select></div><div><label>المكان</label><select id="fPlace"></select></div></div><div class="row"><div><label>من</label><input id="from" type="date"></div><div><label>إلى</label><input id="to" type="date"></div></div><label>الترتيب</label><select id="sort"><option value="date">التاريخ: الأحدث الأول</option><option value="old">التاريخ: الأقدم الأول</option><option value="high">المبلغ: الأكبر الأول</option><option value="low">المبلغ: الأصغر الأول</option></select><small>▲▼ بيحركوا المصروف وسط مصروفات نفس اليوم.</small><div id="recordList"></div></div></section>
 <section id="chat" class="page"><div class="card"><h2>💬 شات البيت</h2><div id="chatList"></div></div>
  <div class="card"><div class="row"><input id="chatText" placeholder="اكتب رسالة..."><button id="dictate" class="s" style="flex:0 0 auto">🗣️</button><button id="sendText" style="flex:0 0 auto">إرسال</button></div><button id="rec" class="wide">🎤 ابدأ التسجيل (دقيقة كحد أقصى)</button><small>🗣️ بيحوّل كلامك لكتابة وإنت بتتكلم. الرسائل بتوصل للتليفون التاني لما المزامنة تكون شغالة.</small></div></section>
 <section id="more" class="page"><div class="grid"><button class="s" data-go="recur">⭐ المصاريف المتكررة</button><button class="s" data-go="shop">🛒 المشتريات</button><button class="s" data-go="savings">🐷 التحويش</button><button class="s" data-go="inst">📅 الأقساط</button><button class="s" data-go="notes">📝 الملاحظات</button><button class="s" data-go="places">⭐ الأماكن</button><button class="s" data-go="receipts">🧾 الفواتير</button><button class="s" data-go="reports">📊 التقارير</button><button class="s" data-go="settings">⚙️ الإعدادات</button></div></section>
@@ -46,12 +47,11 @@ dialog{background:var(--p);color:var(--t);border:1px solid var(--line);border-ra
 <section id="savings" class="page"><div class="card"><h2>🐷 إجمالي التحويش</h2><div id="saveTotal" class="big"></div><div class="row"><button id="addGoal">🎯 هدف جديد</button><button id="splitSave" class="s">➗ قسّم مبلغ</button></div></div><div id="goalList"></div></section>
 <section id="inst" class="page"><button id="addInst" class="wide" style="margin:0 0 12px">➕ قسط جديد</button><div id="instList"></div></section>
 <section id="notes" class="page"><button id="addNote" class="wide" style="margin:0 0 12px">➕ ملاحظة جديدة</button><div id="noteList"></div></section>
-<section id="places" class="page"><div class="card"><h2>⭐ الأماكن</h2><div class="row"><div><label>الاسم</label><input id="placeName"></div><div style="flex:0 0 80px"><label>رمز</label><input id="placeEmoji" value="🏪" maxlength="8"></div></div><small>اضغط على خانة الرمز واختار أي إيموجي من الكيبورد، أو من دول:</small><div id="emojiChips" class="chips"></div><button id="addPlace" class="wide">إضافة المكان</button></div><div id="placeList"></div></section>
+<section id="places" class="page"><div class="card"><h2>⭐ الأماكن</h2><div class="row"><div><label>الاسم</label><input id="placeName"></div><div style="flex:0 0 80px"><label>رمز</label><input id="placeEmoji" value="🏪" maxlength="8"></div></div><small>اضغط على خانة الرمز واختار أي إيموجي من الكيبورد، أو من دول:</small><div id="emojiChips" class="chips"></div><label>تصنيف المكان (بيتكتب لوحده في مصروفاته)</label><select id="placeCat"></select><button id="addPlace" class="wide">إضافة المكان</button></div><div id="placeList"></div></section>
 <section id="receipts" class="page"><div class="card"><h2>🧾 الفواتير</h2><div id="receiptGrid" class="grid"></div></div></section>
 <section id="reports" class="page"><div class="card"><h2>📊 حسب التصنيف</h2><div id="chart"></div></div><div class="card"><button id="csv" class="s wide">تصدير CSV</button></div></section>
 <section id="settings" class="page">
  <div class="card"><h2>🗂️ التصنيفات</h2><div class="row"><input id="catName" placeholder="تصنيف جديد"><button id="addCat" style="flex:0 0 auto">إضافة</button></div><div id="catList"></div></div>
- <div class="card"><h2>📌 البيانات الثابتة</h2><div class="row"><input id="presetName" placeholder="مثال: عيش"><button id="addPreset" style="flex:0 0 auto">إضافة</button></div><div id="presetList"></div></div>
  <div class="card"><h2>🎨 الشكل</h2><label>الثيم</label><select id="theme"></select><label>لون الأزرار</label><input id="accent" type="color" style="height:44px"><label>صورة خلفية</label><input id="bgFile" type="file" accept="image/*"><button id="resetLook" class="s wide">رجوع للشكل الأصلي</button></div>
  <div class="card"><h2>💾 نسخة احتياطية</h2><div class="row"><button class="s" id="backup">تصدير</button><button class="s" id="restoreBtn">استيراد</button></div><input id="restoreFile" type="file" accept="application/json" hidden></div>
  <div id="syncHome"></div></section>
