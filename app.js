@@ -411,8 +411,17 @@ $('rec').onclick=async()=>{if(rec){rec.stop();return}
     r.onstop=async()=>{clearTimeout(timer);stream.getTracks().forEach(t=>t.stop());rec=null;$('rec').textContent='🎤 ابدأ التسجيل (دقيقة كحد أقصى)';
       const data=await readFile(new Blob(parts,{type:(r.mimeType||'audio/webm').split(';')[0]})),id=uid();try{await putAudio(id,data)}catch(e){return alert('مش قادر أحفظ التسجيل')}addMsg({id,audio:true});save()};
     r.start();$('rec').textContent='⏹️ إيقاف وإرسال'}catch(e){rec=null;alert('اسمح للتطبيق باستخدام الميكروفون')}};
-$('dictate').onclick=()=>{const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R)return alert('المتصفح مش بيدعم الإملاء');const s=new R();s.lang='ar-EG';$('dictate').textContent='👂';
-  s.onresult=e=>{$('chatText').value=($('chatText').value+' '+e.results[0][0].transcript).trim()};s.onerror=()=>alert('ما قدرتش أسمع، جرّب تاني');s.onend=()=>$('dictate').textContent='🗣️';s.start()};
+function dictate(auto){const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R)return alert('المتصفح مش بيدعم الإملاء');
+  const r=new R();let got=false;r.lang='ar-EG';$('dictate').textContent='👂';if(auto)toast_('👂 اتكلم دلوقتي...');
+  r.onresult=e=>{got=true;$('chatText').value=($('chatText').value+' '+e.results[0][0].transcript).trim();toast_('راجع الكلام ودوس إرسال')};
+  r.onerror=()=>{if(!auto)alert('ما قدرتش أسمع، جرّب تاني')};
+  r.onend=()=>{$('dictate').textContent='🗣️';if(auto&&!got)bigMic()};
+  try{r.start()}catch(e){$('dictate').textContent='🗣️';if(auto)bigMic()}}
+/* لو المتصفح منع التشغيل التلقائي أو ما سمعش: زرار كبير بضغطة واحدة */
+function bigMic(){const d=$('dlg');d.onclose=null;d.innerHTML='<form method="dialog"><button type="button" data-say style="width:100%;font-size:22px;padding:34px">🗣️ اضغط واتكلم</button><button class="s wide">إلغاء</button></form>';
+  d.querySelector('[data-say]').onclick=()=>{d.close();dictate(false)};if(!d.open)d.showModal()}
+function toast_(t){const el=$('toast');el.textContent=t;el.style.display='block';setTimeout(()=>el.style.display='none',4000)}
+$('dictate').onclick=()=>dictate(false);
 
 const ready=(async()=>{
   await Promise.all(S.expenses.filter(x=>x.hasReceipt&&!x.receipt).map(async x=>{try{const v=await tx('readonly',s=>s.get('r'+x.id));if(okImg(v)){x.receipt=v;delete x.hasReceipt;stored.set(x.id,v)}}catch(e){}}));
@@ -423,4 +432,5 @@ resetAddPic();$('date').value=ymd();applyLook();render();markRange();
 ready.then(()=>setTimeout(remindNotify,4000));
 const start=new URLSearchParams(location.search).get('go');if(start==='add'||start==='chat')go(start);
 if(start==='rec'){go('chat');$('rec').click()} /* اختصار المايك: يبدأ التسجيل على طول */
+if(start==='say'){go('chat');dictate(true)}
 if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});

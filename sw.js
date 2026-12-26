@@ -1,4 +1,4 @@
-const C='masroofat-v38',F=['./','./index.html','./app.js','./sync.js','./manifest.webmanifest','./icon-192.png','./bg.jpg','./icon-mic.png','./icon-512.png'];
+const C='masroofat-v39',F=['./','./index.html','./app.js','./sync.js','./manifest.webmanifest','./icon-192.png','./bg.jpg','./icon-mic.png','./icon-512.png'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(F)))});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(a=>Promise.all(a.filter(x=>x!==C).map(x=>caches.delete(x)))).then(()=>clients.claim())));
 self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||new URL(e.request.url).origin!==location.origin)return;

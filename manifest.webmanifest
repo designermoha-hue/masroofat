@@ -36,6 +36,18 @@
  "id": "./",
  "shortcuts": [
   {
+   "name": "إملاء كتابة",
+   "short_name": "إملاء",
+   "url": "./?go=say",
+   "icons": [
+    {
+     "src": "icon-mic.png",
+     "sizes": "192x192",
+     "type": "image/png"
+    }
+   ]
+  },
+  {
    "name": "تسجيل صوتي",
    "short_name": "تسجيل",
    "url": "./?go=rec",
