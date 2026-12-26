@@ -19,6 +19,7 @@ const NOTE={
  insts:(a,x)=>`${a} قسط «${x.name}»`,
  recur:(a,x)=>`${a} مصروف شهري «${x.name}»`,
  goals:(a,x)=>`${a} هدف تحويش «${x.name}»`,
+ favs:(a,x)=>`${a} مصروف متكرر «${x.desc}»`,
  shop:(a,x)=>`${a} في المشتريات «${x.name}»`,
  savings:(a,x)=>`${a} تحويش «${x.name}» ${money(x.amount)}`,
  notes:(a,x)=>`${a} ملاحظة «${x.title}»`,
