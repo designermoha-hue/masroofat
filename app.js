@@ -403,7 +403,7 @@ const putAudio=(id,v)=>tx('readwrite',s=>s.put(v,id));
 async function getAudio(id){try{let v=await tx('readonly',s=>s.get(id));if(!v){v=await fetchAudio(id);if(okAudio(v))await putAudio(id,v);else v=null}return v}catch(e){return null}}
 const myName=()=>{try{return JSON.parse(localStorage.getItem('msr_sync_cfg'))?.name||'أنا'}catch(e){return'أنا'}};
 function addMsg(o){const m={id:uid(),by:myName(),dev:DEV,text:'',...o};S.chat.push(m);return m}
-$('sendText').onclick=()=>{const t=$('chatText').value.trim();if(!t)return;addMsg({text:t});$('chatText').value='';save()};
+$('sendText').onclick=()=>{stopAutoSend();const t=$('chatText').value.trim();if(!t)return;addMsg({text:t});$('chatText').value='';save()};
 let rec=null;
 $('rec').onclick=async()=>{if(rec){rec.stop();return}
   try{const stream=await navigator.mediaDevices.getUserMedia({audio:true}),parts=[],r=new MediaRecorder(stream,{audioBitsPerSecond:24000});rec=r;
@@ -411,9 +411,16 @@ $('rec').onclick=async()=>{if(rec){rec.stop();return}
     r.onstop=async()=>{clearTimeout(timer);stream.getTracks().forEach(t=>t.stop());rec=null;$('rec').textContent='🎤 ابدأ التسجيل (دقيقة كحد أقصى)';
       const data=await readFile(new Blob(parts,{type:(r.mimeType||'audio/webm').split(';')[0]})),id=uid();try{await putAudio(id,data)}catch(e){return alert('مش قادر أحفظ التسجيل')}addMsg({id,audio:true});save()};
     r.start();$('rec').textContent='⏹️ إيقاف وإرسال'}catch(e){rec=null;alert('اسمح للتطبيق باستخدام الميكروفون')}};
-function dictate(auto){const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R)return alert('المتصفح مش بيدعم الإملاء');
+/* إرسال تلقائي بعد 10 ثواني من الإملاء. لمس خانة الكتابة بيوقفه */
+let sendTimer=null;
+function stopAutoSend(){clearInterval(sendTimer);sendTimer=null;$('sendText').textContent='إرسال'}
+function autoSend(){stopAutoSend();let left=10;const show=()=>$('sendText').textContent='إرسال ('+left+')';show();toast_('هيتبعت بعد 10 ثواني. دوس في خانة الكتابة لو عايز توقفه وتعدّل');
+  sendTimer=setInterval(()=>{if(--left>0)return show();$('sendText').click()},1000)}
+['focus','input'].forEach(ev=>$('chatText').addEventListener(ev,()=>{if(sendTimer){stopAutoSend();toast_('الإرسال التلقائي وقف')}}));
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&sendTimer)$('sendText').click()});
+function dictate(auto){stopAutoSend();const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R)return alert('المتصفح مش بيدعم الإملاء');
   const r=new R();let got=false;r.lang='ar-EG';$('dictate').textContent='👂';if(auto)toast_('👂 اتكلم دلوقتي...');
-  r.onresult=e=>{got=true;$('chatText').value=($('chatText').value+' '+e.results[0][0].transcript).trim();toast_('راجع الكلام ودوس إرسال')};
+  r.onresult=e=>{got=true;$('chatText').value=($('chatText').value+' '+e.results[0][0].transcript).trim();autoSend()};
   r.onerror=()=>{if(!auto)alert('ما قدرتش أسمع، جرّب تاني')};
   r.onend=()=>{$('dictate').textContent='🗣️';if(auto&&!got)bigMic()};
   try{r.start()}catch(e){$('dictate').textContent='🗣️';if(auto)bigMic()}}
