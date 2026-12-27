@@ -33,7 +33,8 @@ function collect(notify){
     for(const x of S[l]){const old=shadow[l].get(x.id);if(old===now[l].get(x.id))continue;
       q.ops[l+'/'+x.id]=record(x);if(x.receipt)q.ops['receipts/'+x.id]=x.receipt;else if(l==='expenses'&&old&&!x.hasReceipt&&JSON.parse(old).hasReceipt)q.ops['receipts/'+x.id]=null;
       if(x.audio&&!old)q.ops['audio/'+x.id]='local';
-      if(NOTE[l])note(NOTE[l](old?'عدّل':'أضاف',x))}
+      const onlyFav=old&&JSON.stringify({...JSON.parse(old),fav:0})===JSON.stringify({...record(x),fav:0});
+      if(NOTE[l]&&!onlyFav)note(NOTE[l](old?'عدّل':'أضاف',x))}
     for(const[id,j]of shadow[l])if(!now[l].has(id)){q.ops[l+'/'+id]=null;if(l==='expenses')q.ops['receipts/'+id]=null;if(l==='chat')q.ops['audio/'+id]=null;if(NOTE[l])note(NOTE[l]('حذف',JSON.parse(j)))}
   }
   shadow=now;write(QUE,q);
