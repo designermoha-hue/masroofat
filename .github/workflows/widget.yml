@@ -31,7 +31,7 @@ jobs:
           android {
             namespace 'com.albait.widget'
             compileSdk 34
-            defaultConfig { applicationId 'com.albait.widget'; minSdk 24; targetSdk 34; versionCode 2; versionName '1.1' }
+            defaultConfig { applicationId 'com.albait.widget'; minSdk 24; targetSdk 34; versionCode 3; versionName '1.2' }
           }
           EOF
           cat > app/src/main/AndroidManifest.xml <<'EOF'
@@ -93,16 +93,19 @@ jobs:
           <?xml version="1.0" encoding="utf-8"?>
           <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
             android:layout_width="match_parent" android:layout_height="match_parent"
-            android:orientation="horizontal" android:padding="8dp" android:background="@drawable/bg">
-            <TextView android:id="@+id/rec" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
-              android:layout_margin="4dp" android:gravity="center" android:background="@drawable/btn_red"
-              android:text="🎤 تسجيل" android:textColor="#FFFFFF" android:textSize="17sp" android:textStyle="bold"/>
-            <TextView android:id="@+id/say" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
-              android:layout_margin="4dp" android:gravity="center" android:background="@drawable/btn_yellow"
-              android:text="🗣️ إملاء" android:textColor="#1F1600" android:textSize="17sp" android:textStyle="bold"/>
-            <TextView android:id="@+id/add" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
-              android:layout_margin="4dp" android:gravity="center" android:background="@drawable/btn_green"
-              android:text="➕ مصروف" android:textColor="#06140F" android:textSize="17sp" android:textStyle="bold"/>
+            android:orientation="horizontal" android:paddingLeft="6dp" android:paddingRight="6dp" android:background="@drawable/bg">
+            <LinearLayout android:id="@+id/rec" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="vertical" android:gravity="center">
+              <ImageView android:layout_width="46dp" android:layout_height="46dp" android:padding="10dp" android:background="@drawable/tile" android:src="@drawable/ic_rec" android:contentDescription="تسجيل"/>
+              <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingTop="3dp" android:text="تسجيل" android:textColor="#FFFFFF" android:textSize="12sp" android:shadowColor="#B0000000" android:shadowRadius="4" android:shadowDy="1"/>
+            </LinearLayout>
+            <LinearLayout android:id="@+id/say" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="vertical" android:gravity="center">
+              <ImageView android:layout_width="46dp" android:layout_height="46dp" android:padding="10dp" android:background="@drawable/tile" android:src="@drawable/ic_say" android:contentDescription="إملاء"/>
+              <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingTop="3dp" android:text="إملاء" android:textColor="#FFFFFF" android:textSize="12sp" android:shadowColor="#B0000000" android:shadowRadius="4" android:shadowDy="1"/>
+            </LinearLayout>
+            <LinearLayout android:id="@+id/add" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="vertical" android:gravity="center">
+              <ImageView android:layout_width="46dp" android:layout_height="46dp" android:padding="10dp" android:background="@drawable/tile" android:src="@drawable/ic_add" android:contentDescription="مصروف"/>
+              <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingTop="3dp" android:text="مصروف" android:textColor="#FFFFFF" android:textSize="12sp" android:shadowColor="#B0000000" android:shadowRadius="4" android:shadowDy="1"/>
+            </LinearLayout>
           </LinearLayout>
           EOF
           cat > app/src/main/res/xml/widget_info.xml <<'EOF'
@@ -112,11 +115,27 @@ jobs:
             android:resizeMode="horizontal|vertical" android:updatePeriodMillis="0"
             android:initialLayout="@layout/widget" android:widgetCategory="home_screen"/>
           EOF
-          shape() { printf '<shape xmlns:android="http://schemas.android.com/apk/res/android"><solid android:color="%s"/><corners android:radius="%s"/></shape>\n' "$2" "$3" > app/src/main/res/drawable/$1.xml; }
-          shape bg '#E6111827' 22dp
-          shape btn_red '#E0475A' 16dp
-          shape btn_green '#42D39A' 16dp
-          shape btn_yellow '#FFC53D' 16dp
+          cat > app/src/main/res/drawable/bg.xml <<'EOF'
+          <shape xmlns:android="http://schemas.android.com/apk/res/android"><solid android:color="#2EFFFFFF"/><stroke android:width="1dp" android:color="#38FFFFFF"/><corners android:radius="26dp"/></shape>
+          EOF
+          cat > app/src/main/res/drawable/tile.xml <<'EOF'
+          <shape xmlns:android="http://schemas.android.com/apk/res/android"><solid android:color="#F5FFFFFF"/><corners android:radius="15dp"/></shape>
+          EOF
+          cat > app/src/main/res/drawable/ic_rec.xml <<'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+            <path android:fillColor="#F0435C" android:pathData="M12,14c1.66,0 3,-1.34 3,-3V5c0,-1.66 -1.34,-3 -3,-3S9,3.34 9,5v6c0,1.66 1.34,3 3,3zM17,11c0,2.76 -2.24,5 -5,5s-5,-2.24 -5,-5H5c0,3.53 2.61,6.43 6,6.92V21h2v-3.08c3.39,-0.49 6,-3.39 6,-6.92z"/>
+          </vector>
+          EOF
+          cat > app/src/main/res/drawable/ic_say.xml <<'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+            <path android:fillColor="#F59E0B" android:pathData="M20,2H4C2.9,2 2,2.9 2,4v18l4,-4h14c1.1,0 2,-0.9 2,-2V4C22,2.9 21.1,2 20,2zM6,7h12v2H6zM6,11h8v2H6z"/>
+          </vector>
+          EOF
+          cat > app/src/main/res/drawable/ic_add.xml <<'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+            <path android:fillColor="#10B981" android:pathData="M19,13h-6v6h-2v-6H5v-2h6V5h2v6h6z"/>
+          </vector>
+          EOF
           cat > app/src/main/res/drawable/ic_mic.xml <<'EOF'
           <?xml version="1.0" encoding="utf-8"?>
           <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="96dp" android:height="96dp" android:viewportWidth="24" android:viewportHeight="24">
