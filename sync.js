@@ -80,8 +80,10 @@ async function events(){
   const ev=await api('/events',{},'?orderBy=%22%24key%22&limitToLast=15')||{};
   const seen=read(SEEN,null),ids=Object.keys(ev).sort();
   if(seen)for(const id of ids)if(!seen.includes(id)&&ev[id].dev!==DEV)await show_(String(ev[id].msg));
+  addEvents(ev);feed();
   write(SEEN,[...(seen||[]),...ids.filter(i=>!seen?.includes(i))].slice(-60));
 }
+window.fetchFeed=async()=>cfg?await api('/events')||{}:{};
 const status=t=>$('syncStatus').textContent=t;
 function sync(){
   if(!cfg)return chain;

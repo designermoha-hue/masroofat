@@ -430,7 +430,7 @@ function render(){
   $('receiptGrid').innerHTML=ex.filter(x=>x.receipt).map(x=>`<div class="stat"><img src="${x.receipt}" data-img="${x.id}" style="width:100%;height:110px;object-fit:cover"><small>${esc(x.desc)} · ${x.date}</small></div>`).join('')||empty('لا توجد صور');
   const g={};ex.filter(x=>!x.off).forEach(x=>g[x.category]=(g[x.category]||0)+x.amount);
   $('chart').innerHTML=Object.entries(g).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div class="row"><span>${esc(k)}</span><b style="text-align:end">${money(v)}</b></div><div class="bar"><i style="width:${v/all*100}%"></i></div>`).join('')||empty('لا توجد بيانات');
-  calc(rem,due);debts();extras();records();chat()}
+  calc(rem,due);debts();feed();extras();records();chat()}
 let page='home';history.replaceState({p:'home'},'');
 function go(id){if(id===page)return scrollTo(0,0);history.pushState({p:id},'');show(id)}
 addEventListener('popstate',e=>{const d=$('dlg');if(d.open)d.close();show(e.state?.p||'home')});
@@ -501,6 +501,40 @@ let fetchAudio=async()=>null;
 const putAudio=(id,v)=>tx('readwrite',s=>s.put(v,id));
 async function getAudio(id){try{let v=await tx('readonly',s=>s.get(id));if(!v){v=await fetchAudio(id);if(okAudio(v))await putAudio(id,v);else v=null}return v}catch(e){return null}}
 const myName=()=>{try{return JSON.parse(localStorage.getItem('msr_sync_cfg'))?.name||'أنا'}catch(e){return'أنا'}};
+/* 🔔 سجل الإشعارات: إشعارات المزامنة المحفوظة (فيها التعديل والحذف) + كل العمليات المسجلة من قبلها */
+const jget=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},jset=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let feedEvents=jget('msr_feed',{}),feedSeen=jget('msr_notif_seen',null),feedMax=60;
+if(feedSeen===null){feedSeen=Date.now();jset('msr_notif_seen',feedSeen)}
+const FEED={ /* القائمة: [كلمة بتميز إشعارها، النص] */
+  expenses:['مصروف «',x=>`مصروف «${x.desc}» بمبلغ ${money(x.amount)}`],incomes:['فلوس (',x=>x.payId?null:`فلوس (${x.source}) ${money(x.amount)}`],
+  paydays:['سجل قبض',x=>`قبض ${money(x.amount)}`],visapays:['سداد فيزا',x=>`سداد فيزا ${money(x.amount)}`],
+  savings:['تحويش «',x=>`${x.amount<0?'سحب من':'تحويش'} «${x.name}» ${money(Math.abs(x.amount))}`],goals:['هدف تحويش',x=>`هدف تحويش «${x.name}»`],
+  insts:['قسط «',x=>`قسط «${x.name}»`],recur:['مصروف شهري',x=>`مصروف شهري «${x.name}»`],shop:['في المشتريات',x=>`في المشتريات «${x.name}»`],
+  notes:['ملاحظة «',x=>`ملاحظة «${x.title}»`],chat:['بعت ',x=>x.audio?'رسالة صوتية 🎤':'رسالة: '+x.text]};
+function feedList(){
+  const ev=Object.entries(feedEvents).map(([id,e])=>({t:+id,msg:String(e.msg),dev:e.dev,used:false})),out=[...ev];
+  const near=new Map();for(const e of ev){const k=Math.floor(e.t/2e4);near.set(k,[...(near.get(k)||[]),e])}
+  for(const[list,[mark,text]]of Object.entries(FEED))for(const x of S[list]){
+    let t=+x.id;if(!(t>15e11&&t<Date.now()+864e5))t=x.date?new Date(x.date+'T12:00').getTime():0;
+    const m=text(x);if(!m)continue;const k=Math.floor(t/2e4);
+    const twin=[k-1,k,k+1].flatMap(i=>near.get(i)||[]).find(e=>!e.used&&Math.abs(e.t-t)<15000&&e.msg.includes(mark)&&!/: (عدّل|حذف) /.test(e.msg));
+    if(twin){twin.used=true;continue}
+    out.push({t,msg:(x.by?x.by+': ':'')+m,dev:x.dev,date:x.date})}
+  return out.sort((a,b)=>b.t-a.t)}
+function feed(){
+  const all=feedList(),fresh=all.filter(x=>x.t>feedSeen&&x.dev&&x.dev!==DEV).length,badge=$('bellCount');badge.hidden=!fresh;badge.textContent=fresh>99?'99+':fresh;
+  if(!$('notif').classList.contains('active'))return;
+  const q=plain($('notifQuery').value),list=q?all.filter(x=>plain(x.msg).includes(q)):all;let day='';
+  $('notifList').innerHTML=list.slice(0,feedMax).map(x=>{const d=new Date(x.t),k=x.t?ymd(d):'من غير تاريخ',head=k!==day?`<h3 style="margin:16px 0 4px">${k===ymd()?'النهارده':k}</h3>`:'';day=k;
+    return`${head}<div class="item"><div class="main"><div style="white-space:pre-wrap;${x.t>Math.max(feedPrev,0)&&x.dev&&x.dev!==DEV?'font-weight:700':''}">${x.t>feedPrev&&x.dev&&x.dev!==DEV?'🔵 ':''}${esc(x.msg)}</div><small>${x.t?d.toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}):''}${x.date&&x.date!==k?' · بتاريخ '+x.date:''}</small></div></div>`}).join('')||empty('مفيش إشعارات');
+  $('notifMore').hidden=list.length<=feedMax;
+  const last=Math.max(Date.now(),...all.map(x=>x.t));if(last>feedSeen){feedSeen=last;jset('msr_notif_seen',last);badge.hidden=true}}
+let feedPrev=feedSeen;
+function addEvents(ev){Object.assign(feedEvents,ev);const keep=Object.keys(feedEvents).sort().slice(-2000);feedEvents=Object.fromEntries(keep.map(k=>[k,feedEvents[k]]));jset('msr_feed',feedEvents)}
+$('bell').onclick=async()=>{feedPrev=feedSeen;feedMax=60;$('notifQuery').value='';go('notif');feed();
+  if(window.fetchFeed)try{addEvents(await fetchFeed());feed()}catch(e){}};
+$('notifQuery').oninput=()=>{feedMax=60;feed()};$('notifMore').onclick=()=>{feedMax+=60;feed()};
+
 function addMsg(o){const m={id:uid(),by:myName(),dev:DEV,text:'',...o};S.chat.push(m);return m}
 $('sendText').onclick=()=>{stopAutoSend();const t=$('chatText').value.trim();if(!t)return;addMsg({text:t});$('chatText').value='';save()};
 let rec=null;
