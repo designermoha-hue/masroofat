@@ -570,12 +570,18 @@ function autoSend(){stopAutoSend();let left=10;const show=()=>$('sendText').text
   sendTimer=setInterval(()=>{if(--left>0)return show();$('sendText').click()},1000)}
 ['focus','input'].forEach(ev=>$('chatText').addEventListener(ev,()=>{if(sendTimer){stopAutoSend();toast_('الإرسال التلقائي وقف')}}));
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&sendTimer)$('sendText').click()});
+/* إلغاء الإملاء لو سمع غلط: بيوقف العد ويرجّع الخانة زي ما كانت */
+let hearing=null,beforeSay='';
+const cancelShow=on=>$('sayCancel').hidden=!on;
+$('sayCancel').onclick=()=>{stopAutoSend();if(hearing){hearing.cancelled=true;try{hearing.abort()}catch(e){}hearing=null}$('chatText').value=beforeSay;$('dictate').textContent='🗣️';cancelShow(false);toast_('اتلغى، ومفيش حاجة اتبعتت')};
+$('sendText').addEventListener('click',()=>setTimeout(()=>{if(!$('chatText').value.trim())cancelShow(false)}));
+$('chatText').addEventListener('input',()=>{if(!$('chatText').value)cancelShow(false)});
 function dictate(auto){stopAutoSend();const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R)return alert('المتصفح مش بيدعم الإملاء');
-  const r=new R();let got=false;r.lang='ar-EG';$('dictate').textContent='👂';if(auto)toast_('👂 اتكلم دلوقتي...');
-  r.onresult=e=>{got=true;$('chatText').value=($('chatText').value+' '+e.results[0][0].transcript).trim();autoSend()};
-  r.onerror=()=>{if(!auto)alert('ما قدرتش أسمع، جرّب تاني')};
-  r.onend=()=>{$('dictate').textContent='🗣️';if(auto&&!got)bigMic()};
-  try{r.start()}catch(e){$('dictate').textContent='🗣️';if(auto)bigMic()}}
+  if($('sayCancel').hidden)beforeSay=$('chatText').value;const r=new R();hearing=r;cancelShow(true);let got=false;r.lang='ar-EG';$('dictate').textContent='👂';if(auto)toast_('👂 اتكلم دلوقتي...');
+  r.onresult=e=>{if(r.cancelled)return;got=true;$('chatText').value=($('chatText').value+' '+e.results[0][0].transcript).trim();autoSend()};
+  r.onerror=()=>{if(!auto&&!r.cancelled)alert('ما قدرتش أسمع، جرّب تاني')};
+  r.onend=()=>{if(r.cancelled)return;hearing=null;$('dictate').textContent='🗣️';if(!got&&$('chatText').value===beforeSay)cancelShow(false);if(auto&&!got)bigMic()};
+  try{r.start()}catch(e){cancelShow(false);$('dictate').textContent='🗣️';if(auto)bigMic()}}
 /* لو المتصفح منع التشغيل التلقائي أو ما سمعش: زرار كبير بضغطة واحدة */
 function bigMic(){const d=$('dlg');d.onclose=null;d.innerHTML='<form method="dialog"><button type="button" data-say style="width:100%;font-size:22px;padding:34px">🗣️ اضغط واتكلم</button><button class="s wide">إلغاء</button></form>';
   d.querySelector('[data-say]').onclick=()=>{d.close();dictate(false)};if(!d.open)d.showModal()}
