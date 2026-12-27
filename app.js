@@ -104,8 +104,6 @@ function useFav(id){const f=find('expenses',id);form('سجّل '+f.desc+' تان
 function favorites(){const words_=plain($('favQuery').value).split(/\s+/).filter(Boolean);
   const a=S.expenses.filter(x=>x.fav&&words_.every(w=>plain([x.desc,pname(x.placeId),x.category,x.notes,x.amount,x.date].join(' ')).includes(w))).sort(byDate);
   $('favList').innerHTML=a.map(x=>row(x)+`<button class="s mini" data-fav="${x.id}" style="margin:6px 0">➕ سجّله تاني</button>`).join('')||empty('لسه مفيش')}
-/* نقل المفضلة القديمة: نعلّم آخر عملية بنفس الاسم */
-function migrateFavs(){if(!S.favs.length)return;let n=0;S.favs=S.favs.filter(f=>{const x=[...S.expenses].sort(byDate).find(e=>e.desc===f.desc);if(!x)return true;x.fav=1;n++;return false});if(n){persist();onSave();render()}}
 /* البحث السريع: المتكررة أولاً وبعدها أي مصروف اتسجل قبل كده */
 const plain=s=>String(s??'').toLowerCase().replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c));
 function choices(){const seen=new Set(),out=[];
@@ -409,9 +407,9 @@ function calcRows(){const fixed=Object.entries(FIXED).map(([id,[kind,label,match
     return{id:+id,kind,label,fixed:true,amount:r.amount,goal:match?(r.goal??goalNames().find(n=>match.test(plain(n)))??''):r.goal||''}});
   const extra=S.bank.filter(x=>!FIXED[x.id]).sort((a,b)=>a.id-b.id);return[...fixed,...extra]}
 const rowValue=r=>r.goal?goalBal(r.goal):+r.amount||0;
-function calcRow(r){const name=r.fixed?`<label style="margin:0">${r.label}</label>`:`<input data-k="label" value="${esc(r.label)}" placeholder="اسم الخانة">`,
+function calcRow(r){const name=r.fixed?`<label style="margin:0">${r.label}</label>`:`<label style="margin:0">📝 اسم الخانة (كلام)</label><input data-k="label" value="${esc(r.label)}" placeholder="مثلاً: المحفظة">`,
     pick=r.kind==='minus'?`<select data-k="goal" style="margin-top:6px"><option value="">✍️ أكتب المبلغ</option>${goalNames().map(n=>`<option value="${esc(n)}" ${n===r.goal?'selected':''}>تحويش «${esc(n)}»</option>`).join('')}</select>`:'';
-  return`<div data-row="${r.id}" style="margin-top:12px"><div style="display:flex;gap:6px;align-items:center"><div style="flex:1">${name}</div>${r.fixed?'':'<button type="button" class="d mini" data-crm aria-label="امسح الخانة">🗑️</button>'}</div>${pick}<input data-k="amount" type="number" inputmode="decimal" step=".01" placeholder="0" style="margin-top:6px"></div>`}
+  return`<div data-row="${r.id}" style="margin-top:12px${r.fixed?'':';border:1px solid var(--line);border-radius:14px;padding:10px'}"><div style="display:flex;gap:6px;align-items:center"><div style="flex:1">${name}</div>${r.fixed?'':'<button type="button" class="d mini" data-crm aria-label="امسح الخانة">🗑️</button>'}</div>${pick}${r.fixed?'':'<label style="margin-top:6px">💵 المبلغ (ده اللي بيتحسب)</label>'}<input data-k="amount" type="number" inputmode="decimal" step=".01" placeholder="المبلغ" style="margin-top:6px"></div>`}
 function calc(rem=calcBase.rem,due=calcBase.due){calcBase={rem,due};const rows=calcRows(),box=$('calc');
   const sig=JSON.stringify([rows.map(r=>[r.id,r.kind,r.goal]),goalNames()]);
   if(sig!==calcSig&&!(document.activeElement?.tagName==='INPUT'&&box.contains(document.activeElement))){calcSig=sig;for(const k of['plus','minus'])$('c_'+k).innerHTML=rows.filter(r=>r.kind===k).map(calcRow).join('')}
@@ -533,7 +531,7 @@ const FEED={ /* القائمة: [كلمة بتميز إشعارها، النص] 
   insts:['قسط «',x=>`قسط «${x.name}»`],recur:['مصروف شهري',x=>`مصروف شهري «${x.name}»`],shop:['في المشتريات',x=>`في المشتريات «${x.name}»`],
   notes:['ملاحظة «',x=>`ملاحظة «${x.title}»`],chat:['بعت ',x=>x.audio?'رسالة صوتية 🎤':'رسالة: '+x.text]};
 function feedList(){
-  const ev=Object.entries(feedEvents).map(([id,e])=>({t:+id,msg:String(e.msg),dev:e.dev,used:false})),out=[...ev];
+  const ev=Object.entries(feedEvents).filter(([,e])=>!/: (أضاف|عدّل|حذف) مصروف متكرر /.test(e.msg)).map(([id,e])=>({t:+id,msg:String(e.msg),dev:e.dev,used:false})),out=[...ev];
   const near=new Map();for(const e of ev){const k=Math.floor(e.t/2e4);near.set(k,[...(near.get(k)||[]),e])}
   for(const[list,[mark,text]]of Object.entries(FEED))for(const x of S[list]){
     let t=+x.id;if(!(t>15e11&&t<Date.now()+864e5))t=x.date?new Date(x.date+'T12:00').getTime():0;
@@ -590,7 +588,7 @@ const ready=(async()=>{
 navigator.storage?.persist?.();
 placeSearch($('shopPlace'));placeSearch($('placeSelect'));
 resetAddPic();$('date').value=ymd();applyLook();render();markRange();
-ready.then(()=>{migrateFavs();setTimeout(remindNotify,4000)});
+ready.then(()=>setTimeout(remindNotify,4000));
 const start=new URLSearchParams(location.search).get('go');if(start==='add'||start==='chat')go(start);
 if(start==='rec'){go('chat');$('rec').click()} /* اختصار المايك: يبدأ التسجيل على طول */
 if(start==='say'){go('chat');dictate(true)}

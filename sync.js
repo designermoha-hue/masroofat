@@ -19,7 +19,6 @@ const NOTE={
  insts:(a,x)=>`${a} قسط «${x.name}»`,
  recur:(a,x)=>`${a} مصروف شهري «${x.name}»`,
  goals:(a,x)=>`${a} هدف تحويش «${x.name}»`,
- favs:(a,x)=>`${a} مصروف متكرر «${x.desc}»`,
  paydays:(a,x)=>a==='أضاف'?`سجل قبض ${money(x.amount)}`:null,
  shop:(a,x)=>`${a} في المشتريات «${x.name}»`,
  savings:(a,x)=>`${a} تحويش «${x.name}» ${money(x.amount)}`,
@@ -79,7 +78,7 @@ async function show_(msg){toast('🔔 '+msg);
 async function events(){
   const ev=await api('/events',{},'?orderBy=%22%24key%22&limitToLast=15')||{};
   const seen=read(SEEN,null),ids=Object.keys(ev).sort();
-  if(seen)for(const id of ids)if(!seen.includes(id)&&ev[id].dev!==DEV)await show_(String(ev[id].msg));
+  if(seen)for(const id of ids)if(!seen.includes(id)&&ev[id].dev!==DEV&&!/ مصروف متكرر /.test(ev[id].msg))await show_(String(ev[id].msg));
   addEvents(ev);feed();
   write(SEEN,[...(seen||[]),...ids.filter(i=>!seen?.includes(i))].slice(-60));
 }
