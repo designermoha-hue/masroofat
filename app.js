@@ -1,5 +1,5 @@
 const $=id=>document.getElementById(id),KEY='masroofat_house_web_v1';
-const LISTS=['expenses','places','incomes','cats','presets','notes','insts','visapays','chat','recur','shop','savings','goals','favs','skips','paydays','seen'];
+const LISTS=['expenses','places','incomes','cats','presets','notes','insts','visapays','chat','recur','shop','savings','goals','favs','skips','paydays','seen','bank'];
 let S={budget:0};for(const k of LISTS)S[k]=[];
 const money=n=>Number(n||0).toLocaleString('ar-EG',{maximumFractionDigits:2})+' ج.م';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -315,6 +315,15 @@ let chatSig='';
 function chat(){const sig=JSON.stringify(S.chat);if(sig===chatSig)return;chatSig=sig;
   $('chatList').innerHTML=[...S.chat].sort((a,b)=>a.id-b.id).slice(-60).map(m=>`<div class="msg ${m.dev===DEV?'me':''}"><small>${esc(m.by)} · ${new Date(m.id).toLocaleString('ar-EG',{dateStyle:'short',timeStyle:'short'})}</small>${m.audio?`<audio controls data-audio="${m.id}"></audio>`:''}<div style="white-space:pre-wrap">${esc(m.text)}</div><button class="s mini" data-edit="chat" data-id="${m.id}">${m.audio?'✍️ كتابة':'✏️'}</button> <button class="s mini" data-use="${m.id}">➕ سجّله مصروف</button> <button class="d mini" data-del="chat" data-id="${m.id}">🗑️</button></div>`).join('')||empty('سجّل رسالة صوتية أو اكتب');
   document.querySelectorAll('[data-audio]').forEach(async a=>{const src=await getAudio(+a.dataset.audio);if(src)a.src=src})}
+/* الحسبة: المتبقي + البنكين - الفيزا - التحويش. رصيد البنكين بيتحفظ ويتزامن */
+const BANKS={cMisr:1,cAhly:2};let calcBase={rem:0,due:0};
+function calc(rem=calcBase.rem,due=calcBase.due){calcBase={rem,due};const saved=sum(S.savings);
+  for(const[k,id]of Object.entries(BANKS))if(document.activeElement!==$(k))$(k).value=find('bank',id)?.amount??'';
+  const total=rem+(+$('cMisr').value||0)+(+$('cAhly').value||0)-due-saved;
+  $('cRem').textContent=money(rem);$('cVisa').textContent=money(due);$('cSave').textContent=money(saved);
+  $('cTotal').textContent=money(total);$('cTotal').style.color=total<0?'var(--r)':'var(--g)'}
+for(const[k,id]of Object.entries(BANKS)){$(k).oninput=()=>calc();
+  $(k).onchange=()=>{const v=$(k).value;S.bank=S.bank.filter(x=>x.id!==id);if(v!=='')S.bank.push({id,amount:+v||0});save()}}
 function render(){
   const cash=sum(live().filter(x=>x.pay!=='visa')),visa=sum(live().filter(x=>x.pay==='visa')),paid=sum(S.visapays),inc=sum(S.incomes),all=cash+visa,due=visa-paid;
   const rem=S.budget+inc-all-sum(S.savings.filter(x=>+x.cut)),month=ymd().slice(0,7);
@@ -335,7 +344,7 @@ function render(){
   $('receiptGrid').innerHTML=ex.filter(x=>x.receipt).map(x=>`<div class="stat"><img src="${x.receipt}" data-img="${x.id}" style="width:100%;height:110px;object-fit:cover"><small>${esc(x.desc)} · ${x.date}</small></div>`).join('')||empty('لا توجد صور');
   const g={};ex.filter(x=>!x.off).forEach(x=>g[x.category]=(g[x.category]||0)+x.amount);
   $('chart').innerHTML=Object.entries(g).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div class="row"><span>${esc(k)}</span><b style="text-align:end">${money(v)}</b></div><div class="bar"><i style="width:${v/all*100}%"></i></div>`).join('')||empty('لا توجد بيانات');
-  extras();records();chat()}
+  calc(rem,due);extras();records();chat()}
 let page='home';history.replaceState({p:'home'},'');
 function go(id){if(id===page)return scrollTo(0,0);history.pushState({p:id},'');show(id)}
 addEventListener('popstate',e=>{const d=$('dlg');if(d.open)d.close();show(e.state?.p||'home')});
