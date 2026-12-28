@@ -165,18 +165,19 @@ function chartHtml(c){if(!c)return'';
   ${cats.length?'<h3 style="margin:14px 0 6px">🗂️ حسب التصنيف</h3>'+cats.map(([k,v])=>bar(k,v,most,'#60a5fa')).join(''):''}</div>`}
 
 /* 📥 تحصيل: فلوس دفعتها لحد (خدمة) ومستنيها ترجع. كل حركة ليها اختيار تأثيرها على الرصيد */
-const lendVisa=()=>sum(S.lends.filter(x=>x.pay==='visa'));
+const onVisa=x=>x.pay==='visa'&&+(x.addVisa??1)===1; /* القديم من غير اختيار: على الفيزا */
+const lendVisa=()=>sum(S.lends.filter(onVisa));
 const lendNet=(list=S.lends)=>sum(list.filter(x=>x.got&&+x.gotCut))-sum(list.filter(x=>+x.cut));
 const askCut=[['','اختار...'],[1,'أيوه، يأثر على الرصيد'],[0,'لأ، من غير تأثير']];
-function lendForm(x){form(x?'تعديل':'فلوس عند حد',[{k:'who',label:'اسم الشخص',v:x?.who},{k:'service',label:'اسم الخدمة (مثلاً: شحن نت)',v:x?.service},{k:'amount',label:'المبلغ',type:'number',v:x?.amount},{k:'date',label:'اديتهاله امتى؟',type:'date',v:x?.date||ymd()},{k:'pay',label:'اديتهاله كاش ولا فيزا؟',type:'select',options:payOpts,v:x?.pay||'cash'},{k:'cut',label:'تتخصم من الرصيد؟',type:'select',options:askCut,v:x?x.cut:'',req:1},
+function lendForm(x){form(x?'تعديل':'فلوس عند حد',[{k:'who',label:'اسم الشخص',v:x?.who},{k:'service',label:'اسم الخدمة (مثلاً: شحن نت)',v:x?.service},{k:'amount',label:'المبلغ',type:'number',v:x?.amount},{k:'date',label:'اديتهاله امتى؟',type:'date',v:x?.date||ymd()},{k:'pay',label:'اديتهاله إزاي؟',type:'select',options:METHODS,v:x?.pay||'cash'},{k:'addVisa',label:'تأثر على فيزة المشتريات؟',type:'select',options:yesNo,v:x?.pay==='visa'?x.addVisa??1:''},{k:'cut',label:'تتخصم من الرصيد؟',type:'select',options:askCut,v:x?x.cut:'',req:1},
   ...(x?.got?[{k:'got',label:'اتحصلت امتى؟ (امسح التاريخ لو لسه)',type:'date',v:x.got},{k:'gotCut',label:'التحصيل يتضاف للرصيد؟',type:'select',options:askCut.slice(1),v:x.gotCut}]:[])],v=>{
   if(!v.who.trim()||!v.service.trim()||!(+v.amount>0))return bad();if(v.cut===''){alert('اختار: تتخصم من الرصيد ولا لأ');return false}
-  const o={who:v.who.trim(),service:v.service.trim(),amount:+v.amount,date:v.date||ymd(),cut:+v.cut,pay:v.pay};if(x?.got){o.got=v.got||'';o.gotCut=+v.gotCut}
-  x?Object.assign(find('lends',x.id),o):S.lends.push({id:uid(),got:'',gotCut:0,...o})})}
+  const o={who:v.who.trim(),service:v.service.trim(),amount:+v.amount,date:v.date||ymd(),cut:+v.cut,pay:v.pay,addVisa:v.pay==='visa'?+v.addVisa:0};if(x?.got){o.got=v.got||'';o.gotCut=+v.gotCut}
+  x?Object.assign(find('lends',x.id),o):S.lends.push({id:uid(),got:'',gotCut:0,...o})});payAsk('amount')}
 function lendGot(id){const x=find('lends',id);form('تحصيل '+money(x.amount)+' من '+x.who,[{k:'got',label:'اتحصلت امتى؟',type:'date',v:ymd()},{k:'gotCut',label:'يتضاف للرصيد؟',type:'select',options:askCut,v:'',req:1}],v=>{
   if(v.gotCut===''){alert('اختار: يتضاف للرصيد ولا لأ');return false}Object.assign(find('lends',id),{got:v.got||ymd(),gotCut:+v.gotCut})})}
 function lends(){const all=[...S.lends].sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id),open=all.filter(x=>!x.got),done=all.filter(x=>x.got);
-  const line=x=>item(`<b>${esc(x.service)} · ${esc(x.who)}</b><small>📤 اديتها ${x.date}${x.pay==='visa'?' · 💳 فيزا':' · 💵 كاش'}${+x.cut?' · اتخصمت من الرصيد':' · من غير تأثير'}</small><small>${x.got?'📥 اتحصلت '+x.got+(+x.gotCut?' · اتضافت للرصيد':' · من غير تأثير'):'⏳ لسه ما اتحصلتش'}</small>`,`<span class="amt" style="color:var(--${x.got?'g':'r'})">${money(x.amount)}</span>`,'lends',x.id)+(x.got?'':`<button type="button" class="wide" data-got="${x.id}" style="margin:6px 0">✅ اتحصلت</button>`);
+  const line=x=>item(`<b>${esc(x.service)} · ${esc(x.who)}</b><small>📤 اديتها ${x.date}· ${methodName(x.pay)}${x.pay==='visa'?(onVisa(x)?' · على فيزة المشتريات':' · مش على فيزة المشتريات'):''}${+x.cut?' · اتخصمت من الرصيد':' · من غير تأثير'}</small><small>${x.got?'📥 اتحصلت '+x.got+(+x.gotCut?' · اتضافت للرصيد':' · من غير تأثير'):'⏳ لسه ما اتحصلتش'}</small>`,`<span class="amt" style="color:var(--${x.got?'g':'r'})">${money(x.amount)}</span>`,'lends',x.id)+(x.got?'':`<button type="button" class="wide" data-got="${x.id}" style="margin:6px 0">✅ اتحصلت</button>`);
   $('lendTotal').textContent=money(sum(open));
   $('lendOpen').innerHTML=open.map(line).join('')||empty('مفيش فلوس مستنية');$('lendDone').innerHTML=done.map(line).join('')||empty('لسه مفيش')}
 $('addLend').onclick=()=>lendForm();
@@ -185,7 +186,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-got]');if(
 /* 🛍️ مشتريات على دفعات: مبلغ كلي، وكل دفعة بتاريخها وطريقتها لحد ما يخلص */
 const planPaid=p=>sum(S.planpays.filter(x=>+x.planId===p.id)),planLeft=p=>Math.max(0,Math.round((p.amount-planPaid(p))*100)/100);
 const planCut=(list=S.planpays)=>sum(list.filter(x=>+x.cut)),planVisa=()=>sum(S.planpays.filter(x=>x.pay==='visa'&&+x.addVisa));
-const METHODS=[['cash','💵 كاش'],['visa','💳 فيزا'],['insta','📲 إنستا']],methodName=m=>(METHODS.find(x=>x[0]===m)||METHODS[0])[1];
+const METHODS=[['cash','💵 كاش'],['visa','💳 فيزا'],['insta','📲 إنستاباي']],methodName=m=>(METHODS.find(x=>x[0]===m)||METHODS[0])[1];
 const yesNo=[['','اختار...'],[1,'أيوه'],[0,'لأ']];
 const payFields=(x,amountLabel,key)=>[{k:key,label:amountLabel,type:'number',v:x?.amount??''},{k:'pay',label:'طريقة الدفع',type:'select',options:METHODS,v:x?.pay||'cash'},{k:'cut',label:'يتخصم من الرصيد؟',type:'select',options:yesNo,v:x?x.cut:''},{k:'addVisa',label:'يتضاف لفيزا المشتريات؟',type:'select',options:yesNo,v:x?.pay==='visa'?x.addVisa:''}];
 /* سؤال الفيزا بيظهر بس لو الدفع فيزا، والأسئلة مطلوبة بس لو فيه مبلغ */
