@@ -45,6 +45,7 @@ dialog{background:var(--p);color:var(--t);border:1px solid var(--line);border-ra
  <label>البيان</label><input id="desc" placeholder="اكتب البيان"><small id="guessHint"></small>
  <div class="row"><div><label>المبلغ</label><input id="amount" type="number" min="0" step=".01"></div><div><label>الدفع</label><select id="pay"><option value="cash">💵 كاش</option><option value="visa">💳 فيزا</option></select></div></div>
  <div class="row"><div><label>التصنيف</label><select id="category"></select></div><div><label>المكان</label><select id="placeSelect"></select></div></div>
+ <div class="row" style="margin-top:6px"><button type="button" id="newCatBtn" class="s">➕ تصنيف جديد</button><button type="button" id="newPlaceBtn" class="s">➕ مكان جديد</button></div>
  <label>التاريخ</label><input id="date" type="date"><label>الوقت (اختياري)</label><div class="row"><input id="etime" type="time"><button type="button" id="nowTime" class="s" style="flex:0 0 auto">🕒 دلوقتي</button></div><label>ملاحظات</label><textarea id="enotes" rows="2"></textarea>
  <label>صورة الإيصال</label><div id="receiptPick"></div><button id="addExpense" class="wide">حفظ المصروف</button></div></section>
 <section id="records" class="page"><div class="card"><h2>📋 السجل</h2>

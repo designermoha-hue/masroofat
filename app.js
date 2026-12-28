@@ -281,14 +281,15 @@ function watchSeen(){watcher.disconnect();document.querySelectorAll('#recent [da
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)watchSeen()});
 
 /* بحث عن المكان فوق قائمة الأماكن: اكتب واضغط على النتيجة، أو اختار من القائمة */
-function placeSearch(sel){const box=document.createElement('div');
-  box.innerHTML='<input type="search" autocomplete="off" placeholder="🔍 ابحث عن المكان" aria-label="ابحث عن المكان" style="margin-bottom:6px"><div class="chips" style="margin:0 0 6px"></div>';sel.before(box);
+function placeSearch(sel,add){const box=document.createElement('div');
+  box.innerHTML='<input type="search" autocomplete="off" placeholder="🔍 ابحث عن المكان" aria-label="ابحث عن المكان" style="margin-bottom:6px"><div class="chips" style="margin:0 0 6px"></div>';(add?sel.closest('.row'):sel).before(box);if(add)box.style.marginTop='10px';
   const q=box.firstChild,res=box.lastChild;let found=[];
   const choose=id=>{sel.value=id;sel.dispatchEvent(new Event('change'));q.value='';res.innerHTML='';q.blur()};
   q.addEventListener('input',()=>{const w=plain(q.value).split(/\s+/).filter(Boolean);
     found=w.length?S.places.filter(p=>w.every(x=>plain(p.name+' '+(p.category||'')).includes(x))):[];
-    res.innerHTML=found.map(p=>`<button type="button" data-ps="${p.id}">${esc(p.emoji)} ${esc(p.name)}</button>`).join('')||(w.length?'<small>مفيش مكان بالاسم ده</small>':'')});
-  q.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();if(found.length)choose(found[0].id)}});
+    res.innerHTML=found.map(p=>`<button type="button" data-ps="${p.id}">${esc(p.emoji)} ${esc(p.name)}</button>`).join('')||(w.length?'<small>مفيش مكان بالاسم ده</small>':'');
+    const n=q.value.trim();if(add&&n&&!taken(S.places.map(p=>p.name),n)){const b=document.createElement('button');b.type='button';b.textContent='➕ سجّل «'+n+'» كمكان جديد';b.onclick=()=>{q.value='';res.innerHTML='';add(n)};res.append(b)}});
+  q.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();if(found.length)choose(found[0].id);else if(add&&q.value.trim())res.querySelector('button')?.click()}});
   res.addEventListener('click',e=>{const b=e.target.closest('[data-ps]');if(b)choose(b.dataset.ps)})}
 
 function extras(){
@@ -595,6 +596,21 @@ $('emojiChips').innerHTML=[...'🛒💊🥬🥩🏪⛽🍞🏫🔧🍗🐟☕�
 $('payday').onclick=payday;$('favQuery').addEventListener('input',favorites);$('addNote').onclick=()=>noteForm();$('addRecur').onclick=()=>recurForm();$('addGoal').onclick=()=>goalForm();$('splitSave').onclick=splitForm;
 $('addShop').onclick=()=>{const n=$('shopName').value.trim();if(!n)return;S.shop.push({id:uid(),name:n,done:false,placeId:+$('shopPlace').value||null});$('shopName').value='';save()};$('addInst').onclick=()=>instForm();
 linkPlace($('placeSelect'),$('category'));
+
+/* تسجيل مكان أو تصنيف جديد من جوه شاشة المصروف من غير ما تسيبها */
+const sameName=(names,n)=>names.find(x=>plain(x).trim()===plain(n).trim());
+function addCategory(n){const old=sameName(cats().map(c=>c[1]),n);if(old)return old;setCat(uid(),{name:n});return n}
+function newPlace(name){form('مكان جديد',[{k:'name',label:'اسم المكان',v:name||''},{k:'emoji',label:'الرمز (أي إيموجي)',v:'🏪'},{k:'category',label:'التصنيف المربوط بالمكان',type:'select',options:[['','من غير تصنيف ثابت'],...catOpts()],v:$('category').value},{k:'newCat',label:'أو اكتب تصنيف جديد (لو مش موجود فوق)',v:''}],v=>{
+  const n=v.name.trim();if(!n)return bad();const cat=v.newCat.trim()?addCategory(v.newCat.trim()):v.category;
+  let p=S.places.find(x=>plain(x.name).trim()===plain(n).trim());
+  if(p)toast_('المكان ده متسجل قبل كده، واخترته لك');else S.places.push(p={id:uid(),name:n,emoji:v.emoji.trim()||'🏪',category:cat});
+  save();$('placeSelect').value=p.id;$('category').value=p.category||cat||$('category').value;return false})}
+function newCategory(){form('تصنيف جديد',[{k:'name',label:'اسم التصنيف',v:''},{k:'placeId',label:'اربطه بمكان (هيتطبق على مصاريف المكان القديمة كمان)',type:'select',options:[['','من غير ربط'],...placeOpts().slice(1)],v:$('placeSelect').value}],v=>{
+  if(!v.name.trim())return bad();const cat=addCategory(v.name.trim()),p=find('places',+v.placeId);
+  if(p){p.category=cat;applyPlaceCat(p)}
+  save();if(p)$('placeSelect').value=p.id;$('category').value=cat;return false});
+}
+$('newPlaceBtn').onclick=()=>newPlace();$('newCatBtn').onclick=newCategory;
 $('desc').addEventListener('change',()=>applyGuess($('desc').value));
 ['query','fCat','fPlace','from','to','sort'].forEach(k=>$(k).addEventListener('input',records));
 
@@ -705,7 +721,7 @@ const ready=(async()=>{
   await Promise.all(S.expenses.filter(x=>x.hasReceipt&&!x.receipt).map(async x=>{try{const v=await tx('readonly',s=>s.get('r'+x.id));if(okImg(v)){x.receipt=v;delete x.hasReceipt;stored.set(x.id,v)}}catch(e){}}));
   base=JSON.stringify(S);try{if(await keepReceipts())writeLocal()}catch(e){}render()})();
 navigator.storage?.persist?.();
-placeSearch($('shopPlace'));placeSearch($('placeSelect'));
+placeSearch($('shopPlace'));placeSearch($('placeSelect'),newPlace);
 resetAddPic();$('date').value=ymd();applyLook();render();markRange();
 ready.then(()=>setTimeout(remindNotify,4000));
 const start=new URLSearchParams(location.search).get('go');if(start==='add'||start==='chat')go(start);
