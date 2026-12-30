@@ -67,7 +67,18 @@ const EDIT={
  chat:x=>form(x.audio?'اكتب اللي في التسجيل':'تعديل رسالة',[{k:'text',label:'النص',type:'textarea',v:x.text}],v=>{find('chat',x.id).text=v.text.trim()}),
  cats:(x,id)=>{const old=cats().find(c=>c[0]===id)[1];form('تعديل تصنيف',[{k:'name',label:'الاسم',v:old}],v=>{const n=v.name.trim();if(!n)return bad();setCat(id,{name:n});for(const l of['expenses','favs','recur','places'])S[l].forEach(e=>{if(e.category===old)e.category=n})})}
 };
-function noteForm(x){form(x?'تعديل ملاحظة':'ملاحظة جديدة',[{k:'title',label:'العنوان',v:x?.title},{k:'body',label:'الملاحظة',type:'textarea',v:x?.body}],v=>{if(!v.title.trim()&&!v.body.trim())return false;x?Object.assign(find('notes',x.id),v):S.notes.unshift({id:uid(),date:ymd(),...v})})}
+function noteForm(x){form(x?'تعديل ملاحظة':'ملاحظة جديدة',[{k:'title',label:'العنوان',v:x?.title},{k:'body',label:'الملاحظة',type:'textarea',v:x?.body}],v=>{if(!v.title.trim()&&!v.body.trim())return false;x?Object.assign(find('notes',x.id),v):S.notes.unshift({id:uid(),date:ymd(),...v})});noteMic()}
+/* إملاء الملاحظة: اللي تقوله بيتكتب ورا الموجود، ويفضل يسمع لحد ما تدوس وقف أو تسكت */
+function noteMic(){const R=window.SpeechRecognition||window.webkitSpeechRecognition,d=$('dlg'),box=d.querySelector('[name=body]');
+  const b=document.createElement('button');b.type='button';b.className='s wide';b.style.marginTop='8px';b.textContent='🎤 إملاء صوتي';box.after(b);
+  let r=null,on=false;const stop=()=>{on=false;b.textContent='🎤 إملاء صوتي';if(r){const x=r;r=null;x.onresult=x.onend=x.onerror=null;try{x.abort()}catch(e){}}};
+  const listen=()=>{let got=false;r=new R();r.lang='ar-EG';
+    r.onresult=e=>{got=true;box.value=(box.value+(box.value&&!/\s$/.test(box.value)?' ':'')+e.results[0][0].transcript).trimStart()};
+    r.onerror=e=>{if(e.error==='not-allowed'){stop();alert('اسمح للتطبيق باستخدام المايك')}};
+    r.onend=()=>{if(on&&got)listen();else stop()};
+    try{r.start()}catch(e){stop()}};
+  b.onclick=()=>{if(!R)return alert('المتصفح مش بيدعم الإملاء');if(on){/* وقف: سيب آخر جملة توصل */on=false;b.textContent='🎤 إملاء صوتي';try{r.stop()}catch(e){stop()}}else{stopAutoSend();on=true;b.textContent='⏹️ وقف (بسمعك...)';box.blur();listen()}};
+  d.addEventListener('close',stop,{once:true})}
 
 /* المصاريف الشهرية */
 const paidThisMonth=r=>live().find(e=>+e.recId===r.id&&e.date.startsWith(ymd().slice(0,7)));
