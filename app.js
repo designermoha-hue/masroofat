@@ -106,13 +106,15 @@ function favorites(){const words_=plain($('favQuery').value).split(/\s+/).filter
   $('favList').innerHTML=a.map(x=>row(x)+`<button class="s mini" data-fav="${x.id}" style="margin:6px 0">➕ سجّله تاني</button>`).join('')||empty('لسه مفيش')}
 /* البحث السريع: المتكررة أولاً وبعدها أي مصروف اتسجل قبل كده */
 const plain=s=>String(s??'').toLowerCase().replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c));
-function choices(){const seen=new Set(),out=[];
+function choices(byPrice){const seen=new Set(),out=[];
   for(const[list,star]of[[S.expenses.filter(x=>x.fav),'★ '],[S.recur.map(r=>({...r,desc:r.name})),'📅 '],[[...S.expenses].sort((a,b)=>b.id-a.id),'']])for(const x of list){
-    const key=plain(x.desc)+'|'+(x.placeId||'');if(!seen.has(key)){seen.add(key);out.push({...x,star})}}
+    const key=plain(x.desc)+'|'+(x.placeId||'')+(byPrice?'|'+x.amount:'');if(!seen.has(key)){seen.add(key);out.push({...x,star})}}
   return out}
 let found=[];
 function quickSearch(){const words=plain($('quick').value).split(/\s+/).filter(Boolean);
-  found=words.length?choices().filter(x=>{const h=plain([x.desc,pname(x.placeId),x.category,x.notes].join(' '));return words.every(w=>h.includes(w))}).slice(0,8):[];
+  /* الرقم في البحث يعني السعر: لازم يساويه بالظبط (50 مش 150 ولا رقم جوه الملاحظات) */
+  const isNum=w=>/^\d+(\.\d+)?$/.test(w),byPrice=words.some(isNum);
+  found=words.length?choices(byPrice).filter(x=>{const h=plain([x.desc,pname(x.placeId),x.category,byPrice?'':x.notes].join(' '));return words.every(w=>isNum(w)?+x.amount===+w:h.includes(w))}).slice(0,byPrice?20:8):[];
   $('quickList').innerHTML=found.map((x,i)=>`<div class="item" data-pick="${i}" style="cursor:pointer"><div class="main">${x.star}<b>${esc(x.desc)}</b><small>${esc(x.category)}${x.placeId?' · '+esc(pname(x.placeId)):''}</small></div><b>${money(x.amount)}</b></div>`).join('')||(words.length?'<div class="empty">مفيش نتيجة</div><button class="s wide" data-pick="new">➕ سجّله كمصروف جديد</button>':'')}
 function pick(i){if(i==='new'){const t=$('quick').value.trim();clearQuick();go('add');$('desc').value=t;return}
   const x=found[+i];if(!x)return;form('تسجيل مصروف',[{k:'desc',label:'اسم المصروف',v:x.desc},{k:'amount',label:'السعر',type:'number',v:x.amount},{k:'date',label:'التاريخ',type:'date',v:ymd()},{k:'time',label:'الوقت (اختياري)',type:'time'},{k:'pay',label:'الدفع',type:'select',options:payOpts,v:x.pay||'cash'},{k:'placeId',label:'المكان',type:'select',options:placeOpts(),v:x.placeId||''},{k:'category',label:'التصنيف',type:'select',options:catOpts(x.category),v:x.category}],v=>{if(!v.desc.trim()||!(+v.amount>0))return bad();S.expenses.unshift({id:uid(),desc:v.desc.trim(),amount:+v.amount,pay:v.pay,category:v.category,placeId:+v.placeId||null,date:v.date||ymd(),time:v.time,notes:'',receipt:null});clearQuick()})}
