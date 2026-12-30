@@ -194,8 +194,8 @@ function lendForm(x){form(x?'تعديل':'فلوس عند حد',[{k:'who',label:
   if(!v.who.trim()||!v.service.trim()||!(+v.amount>0))return bad();if(v.cut===''){alert('اختار: تتخصم من الرصيد ولا لأ');return false}
   const o={who:v.who.trim(),service:v.service.trim(),amount:+v.amount,date:v.date||ymd(),cut:+v.cut,pay:v.pay,addVisa:v.pay==='visa'?+v.addVisa:0};if(x?.got){o.got=v.got||'';o.gotCut=+v.gotCut}
   x?Object.assign(find('lends',x.id),o):S.lends.push({id:uid(),got:'',gotCut:0,...o})});payAsk('amount')}
-function lendGot(id){const x=find('lends',id);form('تحصيل '+money(x.amount)+' من '+x.who,[{k:'got',label:'اتحصلت امتى؟',type:'date',v:ymd()},{k:'gotCut',label:'يتضاف للرصيد؟',type:'select',options:askCut,v:'',req:1}],v=>{
-  if(v.gotCut===''){alert('اختار: يتضاف للرصيد ولا لأ');return false}Object.assign(find('lends',id),{got:v.got||ymd(),gotCut:+v.gotCut})})}
+function lendGot(id){const x=find('lends',id);form('تحصيل '+money(x.amount)+' من '+x.who,[{k:'got',label:'اتحصلت امتى؟',type:'date',v:ymd()},{k:'gotPay',label:'استلمتها إزاي؟ (الكاش بيدخل المحفظة)',type:'select',options:METHODS.filter(m=>m[0]!=='visa'),v:'cash'},{k:'gotCut',label:+x.cut?'يتضاف للرصيد؟':'يتضاف للرصيد؟ (ما اتخصمتش وقت ما اديتها، فاختار لأ)',type:'select',options:askCut,v:'',req:1}],v=>{
+  if(v.gotCut===''){alert('اختار: يتضاف للرصيد ولا لأ');return false}Object.assign(find('lends',id),{got:v.got||ymd(),gotCut:+v.gotCut,gotPay:v.gotPay,gotAt:uid()})})}
 function lends(){const all=[...S.lends].sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id),open=all.filter(x=>!x.got),done=all.filter(x=>x.got);
   const line=x=>item(`<b>${esc(x.service)} · ${esc(x.who)}</b><small>📤 اديتها ${x.date}· ${methodName(x.pay)}${x.pay==='visa'?(onVisa(x)?' · على فيزة المشتريات':' · مش على فيزة المشتريات'):''}${+x.cut?' · اتخصمت من الرصيد':' · من غير تأثير'}</small><small>${x.got?'📥 اتحصلت '+x.got+(+x.gotCut?' · اتضافت للرصيد':' · من غير تأثير'):'⏳ لسه ما اتحصلتش'}</small>`,`<span class="amt" style="color:var(--${x.got?'g':'r'})">${money(x.amount)}</span>`,'lends',x.id)+(x.got?'':`<button type="button" class="wide" data-got="${x.id}" style="margin:6px 0">✅ اتحصلت</button>`);
   $('lendTotal').textContent=money(sum(open));
@@ -529,8 +529,8 @@ function chat(){const sig=JSON.stringify(S.chat);if(sig===chatSig)return;chatSig
 const FIXED={1:['plus','رصيد بنك مصر'],2:['plus','رصيد البنك الأهلي'],5:['plus','أخرى'],6:['plus','في المحفظة دلوقتي'],7:['plus','التحصيل (ليك عند الناس)'],3:['minus','رصيد الإيجار من التحويش',/ايجار|اجار/],4:['minus','رصيد الوثيقة من التحويش',/وثيق/]};
 let calcBase={rem:0,due:0},calcSig='';
 const goalBal=n=>sum(S.savings.filter(x=>x.name===n));
-/* «من غير تأثير» ما يلمسش الرصيد ولا المحفظة. الحسبة بتجمع بس اللي خرج من حساب بتكتبه بإيدك (إنستاباي) أو متطرح فيها (فيزا المشتريات) */
-const owed=()=>sum(S.lends.filter(x=>!x.got&&!+x.cut&&(x.pay==='insta'||onVisa(x))));
+/* «من غير تأثير» ما ينقصش الرصيد ولا المحفظة، بس بيفضل متجمع في خانة التحصيل في الحسبة */
+const owed=()=>sum(S.lends.filter(x=>!x.got&&!+x.cut));
 const lendsOpen=()=>sum(S.lends.filter(x=>!x.got));
 function calcRows(){const fixed=[1,2,7,6,5,3,4].map(id=>{const[kind,label,match]=FIXED[id],r=find('bank',id)||{};
     return{id,kind,label:id===5?r.label||label:label,fixed:true,rename:id===5,auto:id===7,amount:r.amount,goal:match?(r.goal??goalNames().find(n=>match.test(plain(n)))??''):r.goal||''}});
@@ -539,7 +539,7 @@ function calcRows(){const fixed=[1,2,7,6,5,3,4].map(id=>{const[kind,label,match]
 const rowValue=r=>r.goal?goalBal(r.goal):+r.amount||0;
 function calcRow(r){const name=r.fixed&&!r.rename?`<label style="margin:0">${r.label}</label>`:`<label style="margin:0">📝 اسم الخانة (كلام)</label><input data-k="label" value="${esc(r.label)}" placeholder="مثلاً: المحفظة">`,
     pick=r.kind==='minus'?`<select data-k="goal" style="margin-top:6px"><option value="">✍️ أكتب المبلغ</option>${goalNames().map(n=>`<option value="${esc(n)}" ${n===r.goal?'selected':''}>تحويش «${esc(n)}»</option>`).join('')}</select>`:'';
-  return`<div data-row="${r.id}" style="margin-top:12px${r.fixed?'':';border:1px solid var(--line);border-radius:14px;padding:10px'}"><div style="display:flex;gap:6px;align-items:center"><div style="flex:1">${name}</div>${r.fixed?'':'<button type="button" class="d mini" data-crm aria-label="امسح الخانة">🗑️</button>'}</div>${pick}${r.fixed?'':'<label style="margin-top:6px">💵 المبلغ (ده اللي بيتحسب)</label>'}<input data-k="amount" type="number" inputmode="decimal" step=".01" placeholder="المبلغ" style="margin-top:6px">${r.auto&&lendsOpen()>owed()?`<small>ليك عند الناس كله ${money(lendsOpen())}، منهم ${money(lendsOpen()-owed())} مش بيتجمعوا هنا</small>`:''}${r.id===6?`<small>بتقل لوحدها مع كل دفع كاش. وتقدر تعدل الرقم في أي وقت${wallet()?.spent?` · كتبت ${money(wallet().base)} ودفعت كاش ${money(wallet().spent)}`:''}</small>`:''}</div>`}
+  return`<div data-row="${r.id}" style="margin-top:12px${r.fixed?'':';border:1px solid var(--line);border-radius:14px;padding:10px'}"><div style="display:flex;gap:6px;align-items:center"><div style="flex:1">${name}</div>${r.fixed?'':'<button type="button" class="d mini" data-crm aria-label="امسح الخانة">🗑️</button>'}</div>${pick}${r.fixed?'':'<label style="margin-top:6px">💵 المبلغ (ده اللي بيتحسب)</label>'}<input data-k="amount" type="number" inputmode="decimal" step=".01" placeholder="المبلغ" style="margin-top:6px">${r.auto&&lendsOpen()>owed()?`<small>ليك عند الناس كله ${money(lendsOpen())}، منهم ${money(lendsOpen()-owed())} اتخصموا من الرصيد فمش بيتجمعوا هنا</small>`:''}${r.id===6?`<small>بتقل مع كل دفع كاش، وبتزيد لما تحصّل كاش. وتقدر تعدل الرقم في أي وقت${wallet()?.spent||wallet()?.back?` · كتبت ${money(wallet().base)} ودفعت كاش ${money(wallet().spent)}${wallet().back?' وحصّلت '+money(wallet().back):''}`:''}</small>`:''}</div>`}
 function calc(rem=calcBase.rem,due=calcBase.due){calcBase={rem,due};const rows=calcRows(),box=$('calc');
   const sig=JSON.stringify([rows.map(r=>[r.id,r.kind,r.goal]),goalNames(),owed(),lendsOpen(),wallet()]);
   if(sig!==calcSig&&!(document.activeElement?.tagName==='INPUT'&&box.contains(document.activeElement))){calcSig=sig;for(const k of['plus','minus'])$('c_'+k).innerHTML=rows.filter(r=>r.kind===k).map(calcRow).join('')}
@@ -561,7 +561,9 @@ $('calc').addEventListener('click',e=>{const add=e.target.closest('[data-cadd]')
   else if(rm&&confirm('تمسح الخانة دي؟')){const id=+rm.closest('[data-row]').dataset.row;S.bank=S.bank.filter(x=>x.id!==id);save()}});
 /* 👛 المحفظة: الرقم اللي بتكتبه، ناقص كل دفع كاش اتسجل بعده */
 const walletSpent=at=>{const cash=x=>(x.pay||'cash')==='cash'&&x.id>at;return sum(live().filter(x=>cash(x)&&!x.noCut))+sum(S.lends.filter(x=>cash(x)&&+x.cut))+sum(S.planpays.filter(x=>cash(x)&&+x.cut))+sum(S.savings.filter(x=>x.debtId&&+x.cut&&x.pay==='cash'&&x.id>at))};
-function wallet(){const r=find('bank',6);if(!r||r.amount===''||r.amount==null)return null;if(!r.at)r.at=Date.now();const spent=walletSpent(r.at);return{base:+r.amount,spent,now:Math.round((r.amount-spent)*100)/100}}
+/* الفلوس اللي اتحصلت كاش بترجع المحفظة. اللي اديتها كاش من غير تأثير ما خرجتش منها أصلاً فما بتترجعش */
+const walletBack=at=>sum(S.lends.filter(x=>x.got&&x.gotPay==='cash'&&x.gotAt>at&&(+x.cut?+x.gotCut:(x.pay||'cash')!=='cash')));
+function wallet(){const r=find('bank',6);if(!r||r.amount===''||r.amount==null)return null;if(!r.at)r.at=Date.now();const spent=walletSpent(r.at),back=walletBack(r.at);return{base:+r.amount,spent,back,now:Math.round((r.amount-spent+back)*100)/100}}
 /* تنبيه في الرئيسية لو الحسبة مش مطابقة، وبيتمسح لحد ما الفرق يتغير */
 function calcWarn(rem,due){const box=$('calcWarn');let diff=0;
   if(S.bank.some(x=>x.amount!==''&&x.amount!=null)){const t={plus:0,minus:due};for(const r of calcRows())t[r.kind]+=r.auto?owed():r.goal?goalBal(r.goal):+r.amount||0;diff=Math.round((t.plus-t.minus-rem)*100)/100}
